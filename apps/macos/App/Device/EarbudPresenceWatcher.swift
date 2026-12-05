@@ -40,20 +40,41 @@ final class EarbudPresenceWatcher: NSObject {
         waitingForPairing = true
     }
 
-    @objc private func deviceConnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
-        if waitingForPairing && device.isPaired(),
-            let name = device.name, name.hasSuffix(TW230Model.displayName), let address = device.addressString
+    @objc private nonisolated func deviceConnected(
+        _ _: IOBluetoothUserNotification, device: IOBluetoothDevice
+    ) {
+        let address = device.addressString
+        let name = device.name
+        let isPaired = device.isPaired()
+        Task { @MainActor [weak self, address, name, isPaired] in
+            self?.receivedConnect(address: address, name: name, isPaired: isPaired)
+        }
+    }
+
+    @objc private nonisolated func deviceDisconnected(
+        _ _: IOBluetoothUserNotification, device _: IOBluetoothDevice
+    ) {
+        Task { @MainActor [weak self] in
+            self?.receivedDisconnect()
+        }
+    }
+
+    private func receivedConnect(address: String?, name: String?, isPaired: Bool) {
+        if waitingForPairing && isPaired,
+            let name, name.hasSuffix(TW230Model.displayName), let address
         {
             EarbudChoice.choose(address: address)
             waitingForPairing = false
         }
-        guard EarbudChoice.isChosen(address: device.addressString) else { return }
+        guard let address, EarbudChoice.isChosen(address: address),
+            let device = PairedEarbudFinder.pairedDevices().first(where: { $0.addressString == address })
+        else { return }
         watchDisconnect(of: device)
         onConnected()
     }
 
-    @objc private func deviceDisconnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
-        notification.unregister()
+    private func receivedDisconnect() {
+        disconnectNotification?.unregister()
         disconnectNotification = nil
         onDisconnected()
     }

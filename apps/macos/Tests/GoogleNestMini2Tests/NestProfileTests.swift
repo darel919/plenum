@@ -30,4 +30,9 @@ struct NestProfileTests {
         let unknown = try #require(CastDeviceIdentity.parse(txt: ["id": "u", "fn": "Den", "md": "Chromecast"]))
         #expect(unknown.manifest == nil)
     }
+
+    @Test func identifiesBluetoothAudioName() {
+        #expect(NestProfile.matchesBluetoothAudioOutput(name: "Darrell’s Nest Mini 2"))
+        #expect(!NestProfile.matchesBluetoothAudioOutput(name: "Darrell’s AirPods Pro"))
+    }
 }

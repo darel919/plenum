@@ -18,6 +18,7 @@ final class HUDViewController: NSViewController {
     static let popoverWidth: CGFloat = 320
     /// The sections the popover shows. The window shows every section a device declares.
     private static let popoverSections: Set<HUDSection> = [.battery, .noise, .speakerVolume]
+    private static let preferredDevicePreference = "PlenumPreferredDeviceID"
 
     var onLayoutChange: (() -> Void)?
 
@@ -26,11 +27,13 @@ final class HUDViewController: NSViewController {
     private let deviceSwitch = NSSegmentedControl(labels: [], trackingMode: .selectOne, target: nil, action: nil)
     private let openWindowButton = NSButton(title: "Open Plenum", target: nil, action: nil)
     private var preferredDeviceID: String?
+    private var choseDeviceInThisPresentation = false
     private var laidOutSections: Set<HUDSection> = []
 
     init(surfaces: [any DevicePopoverSurface], style: HUDStyle) {
         self.surfaces = surfaces
         self.style = style
+        preferredDeviceID = UserDefaults.standard.string(forKey: Self.preferredDevicePreference)
         super.init(nibName: nil, bundle: nil)
         for surface in surfaces {
             surface.bind(
@@ -52,31 +55,44 @@ final class HUDViewController: NSViewController {
         let stack = NSStackView(views: stackedViews)
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 14
-        stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+        stack.spacing = isPopover ? 14 : 20
+        let inset: CGFloat = isPopover ? 16 : 24
+        stack.edgeInsets = NSEdgeInsets(top: inset, left: inset, bottom: inset, right: inset)
         stack.translatesAutoresizingMaskIntoConstraints = false
         for surface in surfaces {
             for entry in surface.sections {
-                entry.view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32).isActive = true
+                entry.view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -2 * inset).isActive = true
             }
         }
 
-        let glass = NSGlassEffectView()
-        glass.cornerRadius = 16
-        let content = NSView()
-        content.addSubview(stack)
-        var constraints = [
-            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: content.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-        ]
         if isPopover {
-            constraints.append(content.widthAnchor.constraint(equalToConstant: Self.popoverWidth))
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = 16
+            let content = NSView()
+            content.addSubview(stack)
+            NSLayoutConstraint.activate([
+                content.widthAnchor.constraint(equalToConstant: Self.popoverWidth),
+                stack.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+                stack.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+                stack.topAnchor.constraint(equalTo: content.topAnchor),
+                stack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            ])
+            glass.contentView = content
+            view = glass
+        } else {
+            let background = HUDWindowBackground()
+            background.material = .windowBackground
+            background.blendingMode = .behindWindow
+            background.state = .followsWindowActiveState
+            background.addSubview(stack)
+            NSLayoutConstraint.activate([
+                stack.leadingAnchor.constraint(equalTo: background.leadingAnchor),
+                stack.trailingAnchor.constraint(equalTo: background.trailingAnchor),
+                stack.topAnchor.constraint(equalTo: background.topAnchor),
+                stack.bottomAnchor.constraint(equalTo: background.bottomAnchor),
+            ])
+            view = background
         }
-        NSLayoutConstraint.activate(constraints)
-        glass.contentView = content
-        view = glass
         refresh()
     }
 
@@ -116,8 +132,16 @@ final class HUDViewController: NSViewController {
     /// lists the devices available now. The popover resizes when the visible sections change.
     private func applyLayout() {
         let available = availableSurfaces
+        let activeOutput = available.first { $0.isCurrentAudioOutput }
+        let activeSession = available.first { $0.hasActiveSession }
+        let activeDevice =
+            choseDeviceInThisPresentation
+            ? nil
+            : (activeOutput ?? activeSession)?.device.manifest.identity.deviceID
         let selectedID = DeviceChoice.resolve(
-            preferred: preferredDeviceID, available: available.map { $0.device.manifest.identity.deviceID }
+            preferred: preferredDeviceID,
+            active: activeDevice,
+            available: available.map { $0.device.manifest.identity.deviceID }
         )
         showDeviceSwitch(available, selectedID: selectedID)
 
@@ -165,10 +189,16 @@ final class HUDViewController: NSViewController {
         let available = availableSurfaces
         guard available.indices.contains(deviceSwitch.selectedSegment) else { return }
         preferredDeviceID = available[deviceSwitch.selectedSegment].device.manifest.identity.deviceID
+        choseDeviceInThisPresentation = true
+        UserDefaults.standard.set(preferredDeviceID, forKey: Self.preferredDevicePreference)
         refresh()
     }
 
     @objc private func openWindowPressed() {
         if case .popover(let openWindow) = style { openWindow() }
     }
+}
+
+private final class HUDWindowBackground: NSVisualEffectView {
+    override var isFlipped: Bool { true }
 }

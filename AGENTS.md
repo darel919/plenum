@@ -62,7 +62,8 @@ earbuds. It must not poll, run timers, or open device sockets while idle.
   before any window opens, so the agent cannot wait for the window. The menu item Start Agent at Login turns it off
   and removes the plist. Under launchd, while connected to the earbuds, it measured 5.4 MB footprint with one listening
   socket. The idle figure under this job is not measured yet.
-- A device link starts on a connection event, not on a timer. Speaker discovery runs only while the window is open.
+- A device link starts on a connection event, not on a timer. Speaker discovery and Bluetooth output observation run
+  only while the window is open.
 - Fast Pair scanning runs while disconnected and stops when the selected earbuds connect. It uses Bluetooth
   callbacks and does not open a device connection until the user chooses Connect.
 - A disconnected isolated agent with Fast Pair scanning measured 4,305 KB footprint, 0.0% CPU at the sample, and

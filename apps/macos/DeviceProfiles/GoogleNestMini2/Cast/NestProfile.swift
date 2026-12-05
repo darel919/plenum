@@ -22,4 +22,9 @@ public enum NestProfile {
         ),
         quirks: [.noNativeMacOsCastAudio, .gen2OnlyStereoPairing]
     )
+
+    public static func matchesBluetoothAudioOutput(name: String) -> Bool {
+        let modelFamily = manifest.identity.modelCode.split(separator: " ").suffix(2).joined(separator: " ")
+        return !modelFamily.isEmpty && name.localizedCaseInsensitiveContains(modelFamily)
+    }
 }

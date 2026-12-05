@@ -10,6 +10,10 @@ import PlenumCore
 final class NestPopoverSurface: DevicePopoverSurface {
     let device: any DeviceDriver
 
+    var isCurrentAudioOutput: Bool { nest.isBluetoothOutput }
+
+    var hasActiveSession: Bool { nest.isConnected }
+
     private let nest: NestController
     private let panel = NestPanel()
     private var observerToken: ChangeObservers.Token?

@@ -1,6 +1,7 @@
 // Copyright (C) 2026 darel919. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import CoreAudio
 import Foundation
 import GoogleNestMini2
 import PlenumCore
@@ -23,11 +24,14 @@ final class NestController {
     private(set) var connectedReceiver: CastDiscovery.Receiver?
     private(set) var volume: CastVolume?
     private(set) var macAudio: MacAudioPlayback = .off
+    private(set) var isBluetoothOutput = false
 
     private let discovery = CastDiscovery()
     private let streamer = SystemAudioStreamer()
     private var session: CastSession?
     private var playingApp: CastApplicationSession?
+    private var defaultOutputListener: AudioPropertyListener?
+    private var observedBluetoothOutputName: String?
     private let observers = ChangeObservers()
 
     init() {
@@ -52,12 +56,22 @@ final class NestController {
     }
 
     func startDiscovery() {
+        if defaultOutputListener == nil {
+            defaultOutputListener = AudioPropertyListener(
+                object: AudioObjectID(kAudioObjectSystemObject),
+                selector: kAudioHardwarePropertyDefaultOutputDevice
+            ) { [weak self] in
+                self?.defaultOutputDidChange()
+            }
+        }
+        defaultOutputDidChange()
         discovery.start()
     }
 
-    /// Stops browsing. The last list stays, so the speaker rows do not blank out between opens.
+    /// Stops browsing and route observation. The last receiver list stays between window opens.
     func stopDiscovery() {
         discovery.stop()
+        defaultOutputListener = nil
     }
 
     func connect(to receiver: CastDiscovery.Receiver) async {
@@ -157,5 +171,14 @@ final class NestController {
 
     private func notifyChange() {
         observers.notify()
+    }
+
+    private func defaultOutputDidChange() {
+        let name = AudioDevices.defaultBluetoothOutputName()
+        let isNestOutput = name.map(NestProfile.matchesBluetoothAudioOutput(name:)) ?? false
+        guard name != observedBluetoothOutputName || isNestOutput != isBluetoothOutput else { return }
+        observedBluetoothOutputName = name
+        isBluetoothOutput = isNestOutput
+        notifyChange()
     }
 }

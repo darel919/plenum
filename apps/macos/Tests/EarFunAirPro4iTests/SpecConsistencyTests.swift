@@ -14,6 +14,12 @@ struct SpecConsistencyTests {
         let modelID = EarFunProfile.fastPairModelID.map { String(format: "%02X", $0) }.joined()
         #expect(model["fastPairModelID"] == modelID)
     }
+
+    @Test func identifiesBluetoothAudioName() {
+        #expect(TW230Model.matchesBluetoothAudioOutput(name: "darel’s EarFun Air Pro 4i"))
+        #expect(!TW230Model.matchesBluetoothAudioOutput(name: "Darrell’s Nest Mini 2"))
+    }
+
     private static func spec() throws -> [String: Any] {
         try RepoFixtures.json("DeviceProfiles/EarFunAirPro4i/spec.json")
     }
@@ -87,7 +93,7 @@ struct SpecConsistencyTests {
         }
     }
 
-    @Test func capabilitiesMatchexternal protocol referenceTW230Entry() throws {
+    @Test func capabilitiesMatchTW230ProfileEntry() throws {
         let capabilities = try #require(try Self.spec()["capabilities"] as? [String: Bool])
         #expect(capabilities["mic"] == false)
         #expect(capabilities["spatialAudio"] == false)

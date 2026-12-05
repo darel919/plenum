@@ -10,6 +10,8 @@ import PlenumCore
 @MainActor
 protocol DevicePopoverSurface: AnyObject {
     var device: any DeviceDriver { get }
+    var isCurrentAudioOutput: Bool { get }
+    var hasActiveSession: Bool { get }
     /// Each view with the section it shows. The popover hides sections the selected device does not declare.
     var sections: [(section: HUDSection, view: NSView)] { get }
     /// Views shown only while this device is selected, such as a connect button.

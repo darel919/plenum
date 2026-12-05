@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import AppKit
+import GoogleNestMini2
 
 /// The Google Cast speaker view: pick a discovered speaker, set its volume, mute it.
 /// It renders `NestController` state and forwards user actions; it owns no network code.
@@ -13,6 +14,7 @@ final class NestPanel: NSView {
     var onMacAudio: ((Bool) -> Void)?
 
     private let speakers = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let title = NSTextField(labelWithString: NestProfile.manifest.identity.displayName)
     private let volume = NSSlider(value: 0, minValue: 0, maxValue: 100, target: nil, action: nil)
     private let mute = NSButton(checkboxWithTitle: "Mute", target: nil, action: nil)
     private let macAudio = NSButton(checkboxWithTitle: "Play Mac audio (24-bit FLAC)", target: nil, action: nil)
@@ -30,6 +32,10 @@ final class NestPanel: NSView {
     /// Renders the speaker list, volume and status. Controls the speaker has not confirmed stay disabled.
     func apply(_ nest: NestController) {
         applySpeakerList(nest)
+        let hasReceivers = !nest.receivers.isEmpty
+        for control in [speakers, volume, mute, macAudio] {
+            control.isHidden = !hasReceivers
+        }
         let connected = nest.isConnected
         volume.isEnabled = connected
         mute.isEnabled = connected
@@ -52,8 +58,9 @@ final class NestPanel: NSView {
         status.font = .systemFont(ofSize: 11)
         status.textColor = .secondaryLabelColor
         status.preferredMaxLayoutWidth = HUDViewController.popoverWidth - 32
+        title.font = .systemFont(ofSize: 15, weight: .semibold)
 
-        let stack = NSStackView(views: [speakers, volume, mute, macAudio, status])
+        let stack = NSStackView(views: [title, speakers, volume, mute, macAudio, status])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10
@@ -81,6 +88,9 @@ final class NestPanel: NSView {
     }
 
     private static func statusText(for nest: NestController) -> String {
+        if nest.isBluetoothOutput && nest.receivers.isEmpty {
+            return "Selected as the Mac’s Bluetooth audio output."
+        }
         switch nest.macAudio {
         case .starting: return "Starting Mac audio…"
         case .playing: return "Playing Mac audio on \(nest.connectedReceiver?.identity.friendlyName ?? "speaker")."

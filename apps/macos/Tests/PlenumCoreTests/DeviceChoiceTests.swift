@@ -9,6 +9,18 @@ struct DeviceChoiceTests {
         #expect(DeviceChoice.resolve(preferred: "speaker", available: ["earbuds", "speaker"]) == "speaker")
     }
 
+    @Test func activeDeviceOverridesTheLastChoice() {
+        #expect(
+            DeviceChoice.resolve(
+                preferred: "earbuds", active: "speaker", available: ["earbuds", "speaker"]
+            ) == "speaker"
+        )
+    }
+
+    @Test func unavailableActiveDeviceDoesNotReplaceTheLastChoice() {
+        #expect(DeviceChoice.resolve(preferred: "earbuds", active: "speaker", available: ["earbuds"]) == "earbuds")
+    }
+
     @Test func fallsBackToTheFirstAvailableDeviceWhenTheChoiceDisappears() {
         #expect(DeviceChoice.resolve(preferred: "speaker", available: ["earbuds"]) == "earbuds")
     }

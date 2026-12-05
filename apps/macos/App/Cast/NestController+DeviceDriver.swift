@@ -7,8 +7,9 @@ import PlenumCore
 extension NestController: DeviceDriver {
     var manifest: DeviceCapabilityManifest { NestProfile.manifest }
 
-    /// A speaker is available once discovery finds it on the network.
-    var isAvailable: Bool { !receivers.isEmpty }
+    var isAvailable: Bool { !receivers.isEmpty || isBluetoothOutput }
 
-    var switchLabel: String { "Speaker" }
+    var switchLabel: String {
+        String(NestProfile.manifest.identity.modelCode.split(separator: " ").suffix(2).joined(separator: " "))
+    }
 }

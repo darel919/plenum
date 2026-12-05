@@ -34,6 +34,13 @@ enum AudioDevices {
         string(device, kAudioObjectPropertyName)
     }
 
+    static func defaultBluetoothOutputName() -> String? {
+        guard let device = defaultDevice(input: false),
+            transportType(device) == kAudioDeviceTransportTypeBluetooth
+        else { return nil }
+        return name(device)
+    }
+
     static func uid(_ device: AudioDeviceID) -> String? {
         string(device, kAudioDevicePropertyDeviceUID)
     }

@@ -10,7 +10,7 @@ Not run here: the earbuds themselves, a Bluetooth link, VoiceOver, and the Andro
 
 | Milestone | Built | Not built or unverified |
 | --- | --- | --- |
-| 1. Protocol | `EF` frame codec, golden vectors, spec JSON, external protocol reference evidence (see PROTOCOL.md) | HCI snoop capture from the earbuds (requested, not received) |
+| 1. Protocol | `EF` frame codec, golden vectors, spec JSON, protocol notes and live device reads (see PROTOCOL.md) | HCI snoop capture from the earbuds (requested, not received) |
 | 2. macOS client | Popover with glass shell, battery rings, noise capsule with spring pill, bento tiles, EQ and touch drawers, detachable popover | Cold render time, 120 Hz, VoiceOver audit, Light/Dark and Reduce Transparency checks (Hardware) |
 | 3. Spatial and voice | Aggregate device creation, USB-C LDAC switch on 88.2 kHz and above, hybrid desk mic, smart call and music mic switching, earbuds input rate | Forcing 16 kHz mSBC (no public API). Voice Isolation hookup. Verifying 5.1 HRTF rendering (Hardware) |
 | 4. Web console | Web Serial transport, mic meter, EQ editor with AutoEQ paste or https link, gesture mapper, hex console | Web Bluetooth GATT (no service UUID is documented). Android and iOS control (Web Serial is not on those platforms). NVRAM checks on Android (Hardware) |

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import AppKit
+import EarFunAirPro4i
 import PlenumCore
 
 /// The earbud part of the HUD: battery header, noise, tiles, equalizer, touch and device rows, and a footer
@@ -9,6 +10,12 @@ import PlenumCore
 @MainActor
 final class EarbudPopoverSurface: DevicePopoverSurface {
     let device: any DeviceDriver
+
+    var isCurrentAudioOutput: Bool {
+        AudioDevices.defaultBluetoothOutputName().map(TW230Model.matchesBluetoothAudioOutput(name:)) ?? false
+    }
+
+    var hasActiveSession: Bool { controller.isConnected || controller.connection == .connecting }
 
     private let controller: EarbudController
     private let header = HeaderView()

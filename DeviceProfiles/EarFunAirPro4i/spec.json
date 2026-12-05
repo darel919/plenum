@@ -127,8 +127,8 @@
     }
   ],
   "sources": {
-    "framing": "external protocol reference docs/earfun/PROTOCOL.md section 3 and android/protocol .../EarfunFrame.kt (GPL-3.0; facts only)",
-    "commands": "external protocol reference data/earfun/commands.json (earfun section) and devices.json (TW230 entry)",
+    "framing": "Third-party Android protocol notes and live RFCOMM capture (facts only)",
+    "commands": "Third-party Android protocol notes and live TW230 read-back validation",
     "inferredFields": ["find payload values", "touchOff on value", "reply command matches request command"]
   }
 }

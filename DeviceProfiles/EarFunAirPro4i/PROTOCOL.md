@@ -9,11 +9,11 @@ reference encoder that both clients must match.
 
 | Source | Used for | Confidence |
 | --- | --- | --- |
-| external protocol reference `docs/earfun/PROTOCOL.md` and `data/earfun/*.json` (GPL-3.0, read on 2026-12-05) | Frame layout, command codes, TW230 value maps, EQ encoding | Medium: decompiled from EarFun's app by a third party, not yet checked against this earbud |
-| external protocol reference `EarfunFrame.kt` | Checksum and resync rules | Medium, same as above |
+| Third-party Android protocol notes (GPL-3.0, consulted on 2026-12-05) | Frame layout, command codes, TW230 value maps, EQ encoding | Medium: derived from a decompiled vendor app, not yet checked against this earbud |
+| Third-party Android framing implementation | Checksum and resync rules | Medium, same as above |
 | PRD `earfun_air_pro_4i_control_suite_prd.md` §2 | Product intent only | Its `FF 04` framing and `0x03xx` opcodes do not match the evidence above (see deviations) |
 
-Only facts were taken from external protocol reference. No GPL code was copied; the Swift and TypeScript are original.
+Only protocol facts were consulted from those notes. No GPL implementation code was copied; the Swift and TypeScript are original.
 
 ## Transport
 
@@ -91,23 +91,23 @@ call repeat. Byte values are in the spec's `touch.actions`.
 
 These follow the evidence above. Each one changes behaviour the PRD asked for.
 
-1. **Framing.** The device path uses the `EF` frame and the `1xxx`/`2xxx` codes above. external protocol reference's evidence for
-   the Air Pro 4i supports that frame. The PRD's `FF 04` codec (§2.1) is built and tested in both clients
+1. **Framing.** The device path uses the `EF` frame and the `1xxx`/`2xxx` codes above. The available protocol notes for
+   the Air Pro 4i support that frame. The PRD's `FF 04` codec (§2.1) is built and tested in both clients
    (`PRDFrame`, `prd-frame.ts`), but nothing sends it to the earbuds. The `0x03xx` opcodes are not used.
 2. **EQ range.** The PRD says −10 to +10 dB. The device's steps run −6 to +6 dB, so AutoEQ fits clamp
    to those.
 3. **Touch lock.** The PRD's `0x0335` "lock all" is not in the evidence. Touch off is per earbud (`2065`).
-4. **3D Theater, spatial audio.** The PRD asks for them as a toggle. external protocol reference's TW230 entry has no
+4. **3D Theater, spatial audio.** The PRD asks for them as a toggle. The TW230 capability entry has no
    spatial audio, so the UI does not offer it.
 5. **Microphone.** The 6-mic ENC, call sidetone and mic mode have no TW230 commands in the evidence, so
    they are not offered. The Mac uses hybrid desk mic instead (see [STATUS.md](STATUS.md)).
 6. **LDAC and two devices.** Enabling LDAC turns off two devices and game mode first (the PRD's flipper).
    Enabling either of those while LDAC is on is refused.
-7. **Reads and writes.** A write is sent without waiting for a reply, as external protocol reference does. The client reads
+7. **Reads and writes.** A write is sent without waiting for a reply, matching the documented transport behavior. The client reads
    the value back after 3 s and corrects the UI if the earbuds kept something else. The PRD's
    "retry once on 500 ms timeout" does not apply.
 8. **BLE.** The PRD's `0x5A70` advertisement scan is not built. The advertisement layout is unknown, and
-   external protocol reference matches the earbuds by name over SPP.
+   The existing implementation matches the earbuds by name over SPP.
 
 ## Verify on hardware before relying on these
 

@@ -7,7 +7,7 @@ Protocol and code details are in [CAST.md](CAST.md). "Built" means it exists and
 
 | Milestone | Built | Not built or unverified |
 | --- | --- | --- |
-| 2. macOS client | Nest discovery (`NWBrowser`), TLS session with heartbeat, volume and mute, speaker panel. Mac audio to the speaker: process-tap capture, 24-bit FLAC, LAN server, `LAUNCH`/`LOAD`. Discovery runs only while the popover is open | Playback on a real Nest (Hardware). Capture on a real output route (Hardware). Stereo pair, Bass/Treble, group delay (no public protocol) |
+| 2. macOS client | Nest discovery (`NWBrowser`), TLS session with heartbeat, volume and mute, speaker panel. Mac audio to the speaker: process-tap capture, 24-bit FLAC, LAN server, `LAUNCH`/`LOAD`. Discovery and Bluetooth output observation run only while the window is open | Playback on a real Nest (Hardware). Capture on a real output route (Hardware). Stereo pair, Bass/Treble, group delay (no public protocol) |
 | 3. Web console | Cast framing and manifest in TypeScript, checked against the Swift bytes. No Cast control in the web console (decision 1) | Cast control from the web (removed, decision 1). Media playback from the web (a browser cannot host the LAN stream) |
 
 ## Requirements
@@ -32,6 +32,9 @@ Protocol and code details are in [CAST.md](CAST.md). "Built" means it exists and
    playback over it is unverified.
 
 ## Bluetooth services
+
+The window selects this profile when the Nest Mini is the Mac's default Bluetooth audio output. This identifies the
+current audio route only; Cast controls still need a receiver discovered on the network.
 
 Read on this Mac with the device connected, firmware 20.3.6. The read was a service discovery query only. It sent no
 commands to the device.
