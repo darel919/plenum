@@ -25,8 +25,6 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp "$BIN_DIR/Plenum" "$APP/Contents/MacOS/Plenum"
 cp "$PACKAGE/Support/Info.plist" "$PLIST"
-mkdir -p "$APP/Contents/Library/LaunchAgents"
-cp "$PACKAGE/Support/com.darel919.plenum.agent.plist" "$APP/Contents/Library/LaunchAgents/"
 /usr/libexec/PlistBuddy \
     -c "Set :CFBundleShortVersionString $VERSION" \
     -c "Set :CFBundleVersion $BUILD_DATE" \

@@ -31,15 +31,19 @@ it will be used, such as GitHub Actions or a published release.
 | Live release feed | GET `releases/latest` for the update repository | HTTP 404. No release exists yet |
 | Idle run | Launch the bundled app, sample 5 s later | 78 MB resident, 0.0% CPU, 0 open sockets. Footprint not measured this time |
 | Idle agent | `footprint -p` on the agent pid, with the window connected | 4097 KB footprint, one listening socket plus the window's connection, no Dock or menu bar icon. The earbud link is down, so the audio listeners are off |
-| Window closed | Close the window, check processes | Window app quits, agent stays at about 4 MB |
+| Window closed | Close the window, check processes | Window views are released and the app remains running; Command-Q quits it. This behavior needs a new live measurement |
 
 | Hybrid desk mic | Expand Device, check "Hybrid desk mic", then `system_profiler SPAudioDataType` for "Default Input Device" | Default input moves to MacBook Air Microphone and back to the earbuds on uncheck. Passes after the `AudioDevices.scalar` fix |
-| Smart call switching and LDAC auto | Needs the earbuds connected | Not verified on hardware. The earbud link fails with "The earbuds did not answer". Before the `scalar` fix, their CoreAudio transport read was nil, so they could never have acted |
+| Smart call switching and LDAC auto | Needs the earbuds connected | EF reads now return data on the earbuds' RFCOMM channel 1, so battery and settings populate. Smart call switching is still untested on hardware, because ffmpeg lacks microphone permission. Before the `scalar` fix, their CoreAudio transport read was nil, so they could never have acted |
 | CI workflow | Ruby YAML parse of `ci.yml` | Parses. Jobs: `lint`, `test`, `release` |
 | Web `generate`, tests, typecheck | `npm run generate`, `npx vitest run`, `npm run typecheck` in `apps/web/` | Exit 0. 83 of 83 tests pass. Precache has 20 entries |
 
 When an earbud session is connected, a separate menu bar process provides quick controls. Its live lifecycle and
 resource use still need verification. Nest discovery remains available while the window is open.
+
+The login job is a plain LaunchAgent. ServiceManagement registration was dropped because launchd kept a launch
+constraint tied to the old build's code hash (`EX_CONFIG` 78, `needs LWCR update`) and rejected every rebuild. The
+plain job runs from the app's own executable, so it does not depend on a stable signature.
 
 ## Web console
 
@@ -61,7 +65,7 @@ Device items are tracked in each device's `STATUS.md`. This table covers the ite
 | Cold launch under 50 ms, 120 Hz | Unmeasured | Needs a timed run on the Mac |
 | Global shortcut summoning (Milestone 4) | Removed by owner decision | The hot key went with the windowed migration. Not rebuilt |
 | App-aware rules (FR-11, FR-12) | Built, window only | Owner decision: rules run while the window is open, so the idle agent keeps its footprint |
-| Agent starts at login | Built, reboot check open | `LoginAgentItem` registers the launchd job from the bundle. It runs now with a 3.9 MB footprint. macOS may ask for approval under Login Items. The menu item Start Agent at Login turns it off |
+| Agent starts at login | Built, launchd verified, reboot check open | `LoginAgentItem` writes `~/Library/LaunchAgents/com.darel919.plenum.agent.plist` and loads it with launchctl. Launchd started the agent on a kickstart, with a plain ad-hoc build. The menu item Start Agent at Login turns it off and removes the plist. A reboot has not been tested |
 
 ## Decisions
 

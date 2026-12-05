@@ -49,6 +49,10 @@ final class EarbudPopoverSurface: DevicePopoverSurface {
 
     var selectedOnlyViews: [NSView] { [connectFooter] }
 
+    func isSectionAvailable(_ section: HUDSection) -> Bool {
+        section == .battery || controller.isConnected
+    }
+
     init(controller: EarbudController, host: HostFeatures, openConsole: @escaping () -> Void) {
         self.controller = controller
         device = controller
@@ -79,12 +83,14 @@ final class EarbudPopoverSurface: DevicePopoverSurface {
     }
 
     func unbind() {
+        devicePanel.stopMicCheck()
         guard let token = observerToken else { return }
         controller.removeObserver(token)
         observerToken = nil
     }
 
     func refresh() {
+        if !controller.isConnected { devicePanel.stopMicCheck() }
         let state = controller.state
         header.apply(state: state, connection: controller.connection)
         noise.apply(state: state)

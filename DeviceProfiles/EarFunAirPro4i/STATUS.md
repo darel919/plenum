@@ -40,6 +40,7 @@ The IDs below come from the earlier EarFun pass.
 | Item | Blocker |
 | --- | --- |
 | BLE `0x5A70` battery from adverts | The advert layout is unknown. The hex console's Watch Adverts shows raw payloads so the layout can be read off a capture |
+| Fast Pair case indications | The agent scans while disconnected and offers pairing for the observed model ID. Battery indications are anonymous, so the offer for a selected paired device is tentative. If macOS cannot deliver notifications, Plenum shows its own alert |
 | Web Bluetooth GATT, Android and iOS control | No GATT UUIDs are documented for this model. Web Serial is not available on Android or iOS |
 | Forced 16 kHz mSBC, Voice Isolation hookup | No public macOS API forces the codec. Voice Isolation is a system setting |
 | PRD `FF 04` framing on the device | The PRD codec is built and tested in both clients (`PRDFrame`, `prd-frame.ts`), but the device path uses the `EF` frame, because the evidence for this model is `EF`. The PRD codec is unverified against hardware |
@@ -70,9 +71,28 @@ The IDs below come from the earlier EarFun pass.
   opcode (decision 1), and the advert payload for the battery item in Blocked items. Nothing from it enters the
   allowlist until it is reviewed against this file.
 
+## Connection display
+
+The macOS window hides earbud controls and battery readings when the earbud session is disconnected, connecting,
+or failed. It keeps the connection status and device-selection controls available.
+
 ## Mac capture (this Mac, earbuds connected)
+
+With both earbuds in the case, an on-demand Core Bluetooth capture observed Fast Pair battery indication types
+`0x33` and `0x34` during an open/close test. The broadcasts contained battery levels but no device name. Core
+Bluetooth identifiers changed, so these packets cannot yet be associated reliably with the selected earbuds.
+In pairing mode, a subsequent capture showed Fast Pair model ID `A7B54E` alongside the name EarFun Air Pro 4i.
+The isolated agent showed an automatic alert in pairing mode, and its Bluetooth Settings action opened Settings.
+An explicit reconnect attempt while the earbuds were in the case returned Bluetooth status `10`. A second attempt
+after they were removed did not produce a confirmed Plenum session. Pairing a previously unpaired device also remains
+unverified.
 
 A 30 s PacketLogger capture, run as root with the earbuds connected and no app talking to them, recorded the audio
 link: an A2DP stream (AAC, payload not logged), and the connection setup, which notes an mSBC codec. It recorded no
 RFCOMM traffic, because Plenum was not connected. It does not show the vendor app's traffic, so it cannot settle
 decisions 1 or 3. Those need a capture from the phone that runs the vendor app.
+
+The earbuds advertise two SPP service records, on RFCOMM channel 5 and channel 1. Channel 5 answers only with RFCOMM
+credits. Channel 1 answers the EF frames: a firmware read returns `TW230_20251016_v0.6.0`, and battery, codec and
+settings reads all return values. The app uses channel 1 (`TW230Model.serialChannelID`). Before that, it took the
+first SPP record, so every read timed out. Verified on December 5 with the Hex Console against the earbuds.

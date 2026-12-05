@@ -18,6 +18,8 @@ final class NestPopoverSurface: DevicePopoverSurface {
 
     var selectedOnlyViews: [NSView] { [] }
 
+    func isSectionAvailable(_ section: HUDSection) -> Bool { true }
+
     init(nest: NestController) {
         self.nest = nest
         device = nest

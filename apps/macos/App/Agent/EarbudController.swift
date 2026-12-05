@@ -86,6 +86,14 @@ final class EarbudController {
         send(.setRoutingSuspended(suspended))
     }
 
+    func setMenuBarVisible(_ visible: Bool) {
+        if visible {
+            send(.setMenuBarVisible(true))
+        } else {
+            agent?.send(AgentRequest.setMenuBarVisible(false))
+        }
+    }
+
     private func send(_ request: AgentRequest) {
         Task {
             await ensureAgent()

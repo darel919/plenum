@@ -6,6 +6,7 @@ import PlenumCore
 /// The EarFun Air Pro 4i (TW230) manifest. Mirrors its entry in DeviceProfiles/<device>/manifest.json;
 /// EarFunAirPro4iTests fails if the two differ.
 public enum EarFunProfile {
+    public static let fastPairModelID: [UInt8] = [0xa7, 0xb5, 0x4e]
     public static let manifest = DeviceCapabilityManifest(
         identity: .init(
             deviceID: "earfun-air-pro-4i", displayName: "EarFun Air Pro 4i",

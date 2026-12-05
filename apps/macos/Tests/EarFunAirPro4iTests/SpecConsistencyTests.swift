@@ -9,6 +9,11 @@ import Testing
 
 /// Keeps the Swift constants identical to DeviceProfiles/EarFunAirPro4i/spec.json, the spec both clients read.
 struct SpecConsistencyTests {
+    @Test func fastPairModelMatchesSpec() throws {
+        let model = try #require(try Self.spec()["model"] as? [String: String])
+        let modelID = EarFunProfile.fastPairModelID.map { String(format: "%02X", $0) }.joined()
+        #expect(model["fastPairModelID"] == modelID)
+    }
     private static func spec() throws -> [String: Any] {
         try RepoFixtures.json("DeviceProfiles/EarFunAirPro4i/spec.json")
     }

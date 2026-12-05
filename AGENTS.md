@@ -46,20 +46,27 @@ VERSION                           The app version. Release tags use it
 
 ## Idle behaviour is a requirement
 
-With no supported device connected, the app must do nothing: no polling, no timers, no device sockets.
+With no supported device connected, the agent scans for Fast Pair advertisements so it can offer to connect nearby
+earbuds. It must not poll, run timers, or open device sockets while idle.
 
-- The window and its views are built when the window opens and released when it closes. Closing the window quits
-  the window app.
+- The window and its views are built when the window opens and released when it closes. Closing the window keeps
+  the app running; Command-Q quits the window app and dismisses the menu bar interface.
 - The agent (`Plenum --agent`) runs without AppKit, a Dock icon or a menu bar icon. It holds the earbud link and
   listens on one local socket, `~/Library/Application Support/Plenum/agent.sock`, so a window can reach it. The agent
   must run while the window is closed because the earbud link lives there, so that socket is the one open socket
   while idle. Measured idle: about 4 MB footprint, one listening socket, no timers.
 - When an earbud session connects, the agent starts a separate menu bar process for quick controls and stops it
   when the session disconnects. The observer uses connection events and does not poll while idle.
-- The agent also starts at login through a launchd job that `App/App/LoginAgentItem.swift` registers from the
-  bundle. The earbud link has to be up before any window opens, so the agent cannot wait for the window. The menu
-  item Start Agent at Login turns it off. Measured under launchd: 3.9 MB footprint, one listening socket.
-- A device link starts on a connection event, not on a timer. Device discovery runs only while the window is open.
+- The agent also starts at login through a plain launchd job. `App/App/LoginAgentItem.swift` writes
+  `~/Library/LaunchAgents/com.darel919.plenum.agent.plist` and loads it with launchctl. The earbud link has to be up
+  before any window opens, so the agent cannot wait for the window. The menu item Start Agent at Login turns it off
+  and removes the plist. Under launchd, while connected to the earbuds, it measured 5.4 MB footprint with one listening
+  socket. The idle figure under this job is not measured yet.
+- A device link starts on a connection event, not on a timer. Speaker discovery runs only while the window is open.
+- Fast Pair scanning runs while disconnected and stops when the selected earbuds connect. It uses Bluetooth
+  callbacks and does not open a device connection until the user chooses Connect.
+- A disconnected isolated agent with Fast Pair scanning measured 4,305 KB footprint, 0.0% CPU at the sample, and
+  one local listening socket. This was a single sample on December 5, 2026, not a battery-life measurement.
 - The update check runs once at launch when the user has it on, and on demand from the menu. It never polls.
 - Before adding a timer, a loop, or a long-lived observer, explain why it must run while idle. Then measure the cost:
   footprint, CPU, and open sockets.

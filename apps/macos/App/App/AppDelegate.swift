@@ -3,10 +3,10 @@
 
 import AppKit
 
-/// The window app. The earbud link lives in the background agent, so this process only shows the window and
-/// quits when the window closes. Each view is built when the window opens and released when it closes.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+    private static let showWindowNotification = Notification.Name("com.plenum.show-window")
+    private static let windowProcessKey = "windowProcessID"
     private let menuBarOnly: Bool
     private let controller = EarbudController()
     private let nest = NestController()
@@ -27,19 +27,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             startMenuBar()
             return
         }
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(showWindow), name: Self.showWindowNotification, object: nil)
+        UserDefaults.standard.set(ProcessInfo.processInfo.processIdentifier, forKey: Self.windowProcessKey)
         enableLoginAgentOnFirstLaunch()
         NSApp.mainMenu = MainMenuBuilder.make(target: self)
 
         let window = MainWindowController(makeHUD: { [weak self] in
             HUDViewController(surfaces: self?.makeSurfaces() ?? [], style: .window)
         })
-        window.onWillShow = { [weak self] in self?.nest.startDiscovery() }
-        window.onDidClose = { [weak self] in self?.nest.stopDiscovery() }
+        window.onWillShow = { [weak self] in
+            NSApp.setActivationPolicy(.regular)
+            self?.nest.startDiscovery()
+        }
+        window.onDidClose = { [weak self] in
+            self?.nest.stopDiscovery()
+            NSApp.setActivationPolicy(.accessory)
+        }
         mainWindow = window
 
         host.automation.startIfEnabled()
 
         controller.start()
+        controller.setMenuBarVisible(true)
         updates.checkAtLaunch()
         window.show()
     }
@@ -79,15 +89,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func openWindowFromMenuBar() {
         popover?.performClose(nil)
+        let pid = pid_t(UserDefaults.standard.integer(forKey: Self.windowProcessKey))
+        if let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated,
+            app.bundleIdentifier == Bundle.main.bundleIdentifier
+        {
+            DistributedNotificationCenter.default().postNotificationName(
+                Self.showWindowNotification, object: nil, userInfo: nil, deliverImmediately: true)
+            return
+        }
         guard let executable = Bundle.main.executableURL else { return }
         let process = Process()
         process.executableURL = executable
         try? process.run()
     }
 
-    /// Closing the window quits the app. The agent keeps the earbud link running.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+        false
+    }
+
+    /// Launching Plenum from Finder reaches the menu bar process while the agent has it running. It has no window,
+    /// so it opens the window process the same way the menu bar's Open action does.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if menuBarOnly {
+            openWindowFromMenuBar()
+        } else if !hasVisibleWindows {
+            mainWindow?.show()
+        }
+        return true
+    }
+
+    @objc private func showWindow() {
+        mainWindow?.show()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if !menuBarOnly {
+            UserDefaults.standard.removeObject(forKey: Self.windowProcessKey)
+            controller.setMenuBarVisible(false)
+        }
     }
 
     private func makeSurfaces() -> [any DevicePopoverSurface] {
@@ -118,8 +157,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     @objc func toggleLoginAgent(_ sender: NSMenuItem) {
-        setLoginAgent(LoginAgentItem.status != .enabled)
-        sender.state = LoginAgentItem.status == .enabled ? .on : .off
+        setLoginAgent(!LoginAgentItem.isEnabled)
+        sender.state = LoginAgentItem.isEnabled ? .on : .off
     }
 
     @objc func reconnectEarbuds() {

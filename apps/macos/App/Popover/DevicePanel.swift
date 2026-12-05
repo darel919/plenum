@@ -96,6 +96,12 @@ final class DevicePanel: NSView {
 
     private var openConsole: () -> Void = {}
 
+    func stopMicCheck() {
+        guard meter.isRunning else { return }
+        meter.stop()
+        controller.setRoutingSuspended(false)
+    }
+
     func apply(state: EarbudState) {
         voicePrompt.isEnabled = state.voicePrompt != nil
         volumeLimit.isEnabled = state.volumeLimit != nil

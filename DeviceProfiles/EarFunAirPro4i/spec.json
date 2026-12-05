@@ -4,6 +4,7 @@
     "name": "EarFun Air Pro 4i",
     "code": "TW230",
     "bluetoothName": "EarFun Air Pro 4i",
+    "fastPairModelID": "A7B54E",
     "chip": "Bluetrum BT8932H"
   },
   "framing": {

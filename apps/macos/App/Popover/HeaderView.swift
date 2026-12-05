@@ -10,12 +10,13 @@ final class HeaderView: NSView {
     private let left = BatteryRingView(caption: "Left")
     private let right = BatteryRingView(caption: "Right")
     private let caseRing = BatteryRingView(caption: "Case")
+    private let rings = NSStackView()
     private let codecPill = NSTextField(labelWithString: "")
     private let statusLabel = NSTextField(labelWithString: "")
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        let rings = NSStackView(views: [left, right, caseRing])
+        for ring in [left, right, caseRing] { rings.addArrangedSubview(ring) }
         rings.spacing = 12
         rings.distribution = .fillEqually
 
@@ -51,6 +52,14 @@ final class HeaderView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func apply(state: EarbudState, connection: ConnectionState) {
+        let connected: Bool
+        if case .connected = connection {
+            connected = true
+        } else {
+            connected = false
+        }
+        rings.isHidden = !connected
+        codecPill.isHidden = !connected
         left.setPercent(state.batteryLeft)
         right.setPercent(state.batteryRight)
         caseRing.setPercent(state.caseBattery)

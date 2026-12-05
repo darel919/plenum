@@ -64,9 +64,10 @@ final class EarbudDeviceController {
             notifyChange()
             return
         }
+        state = EarbudState()
         connection = .connecting
         notifyChange()
-        let rfcomm = RFCOMMConnection(device: device)
+        let rfcomm = RFCOMMConnection(device: device, serialChannelID: TW230Model.serialChannelID)
         do {
             let (channel, incoming) = try await rfcomm.open()
             let session = EarbudSession(link: RFCOMMLink(channel: channel))
@@ -95,6 +96,7 @@ final class EarbudDeviceController {
         let session = session
         self.session = nil
         Task { await session?.close(reason: "disconnected by user") }
+        state = EarbudState()
         connection = .disconnected
         notifyChange()
     }
@@ -191,6 +193,7 @@ final class EarbudDeviceController {
         link?.close()
         link = nil
         session = nil
+        state = EarbudState()
         connection = .failed("The earbuds disconnected. Reconnect when they are back in range.")
         notifyChange()
     }

@@ -123,7 +123,7 @@ final class HUDViewController: NSViewController {
 
         let selected = available.first { $0.device.manifest.identity.deviceID == selectedID }
         let declared = selected.map { HUDLayout.sections(for: $0.device.manifest) } ?? []
-        let visible = declared.intersection(allowedSections)
+        let visible = declared.intersection(allowedSections).filter { selected?.isSectionAvailable($0) == true }
         for surface in surfaces {
             for entry in surface.sections {
                 entry.view.isHidden = !visible.contains(entry.section)

@@ -28,4 +28,7 @@ enum AgentRequest: Codable {
     case setLDACAuto(Bool)
     case setHybridDeskMic(Bool)
     case setRoutingSuspended(Bool)
+    case setMenuBarVisible(Bool)
+    case connectBluetooth
+    case setupBluetooth
 }

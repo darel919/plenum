@@ -1,6 +1,7 @@
 // Copyright (C) 2026 darel919. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import EarFunAirPro4i
 import IOBluetooth
 
 /// Opens the earbud link when the chosen earbuds connect to the Mac, and closes it when they disconnect.
@@ -11,6 +12,7 @@ final class EarbudPresenceWatcher: NSObject {
     private let onDisconnected: () -> Void
     private var connectNotification: IOBluetoothUserNotification?
     private var disconnectNotification: IOBluetoothUserNotification?
+    private var waitingForPairing = false
 
     init(onConnected: @escaping () -> Void, onDisconnected: @escaping () -> Void) {
         self.onConnected = onConnected
@@ -34,7 +36,17 @@ final class EarbudPresenceWatcher: NSObject {
         disconnectNotification = nil
     }
 
+    func expectPairing() {
+        waitingForPairing = true
+    }
+
     @objc private func deviceConnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
+        if waitingForPairing && device.isPaired(),
+            let name = device.name, name.hasSuffix(TW230Model.displayName), let address = device.addressString
+        {
+            EarbudChoice.choose(address: address)
+            waitingForPairing = false
+        }
         guard EarbudChoice.isChosen(address: device.addressString) else { return }
         watchDisconnect(of: device)
         onConnected()

@@ -26,6 +26,7 @@ final class AdvertisementMonitor: NSObject, @preconcurrency CBCentralManagerDele
     }
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        guard central === self.central else { return }
         guard central.state == .poweredOn else { return }
         central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
     }
@@ -36,10 +37,13 @@ final class AdvertisementMonitor: NSObject, @preconcurrency CBCentralManagerDele
         advertisementData: [String: Any],
         rssi _: NSNumber
     ) {
-        guard let data = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data else { return }
-        let payload = [UInt8](data)
-        guard EarFunAdvertisement.isEarFun(payload), payload != lastPayload else { return }
-        lastPayload = payload
-        onAdvertisement?(peripheral.name ?? "unnamed", payload)
+        guard central === self.central else { return }
+        if let data = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data {
+            let payload = [UInt8](data)
+            if EarFunAdvertisement.isEarFun(payload), payload != lastPayload {
+                lastPayload = payload
+                onAdvertisement?(peripheral.name ?? "unnamed", payload)
+            }
+        }
     }
 }

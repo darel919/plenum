@@ -23,7 +23,7 @@ enum MainMenuBuilder {
         appMenu.addItem(.separator())
         appMenu.addItem(action("Reconnect Earbuds", #selector(AppDelegate.reconnectEarbuds), target))
         let loginAgent = action("Start Agent at Login", #selector(AppDelegate.toggleLoginAgent(_:)), target)
-        loginAgent.state = LoginAgentItem.status == .enabled ? .on : .off
+        loginAgent.state = LoginAgentItem.isEnabled ? .on : .off
         appMenu.addItem(loginAgent)
         appMenu.addItem(action("Hex Console…", #selector(AppDelegate.openConsole), target))
         appMenu.addItem(.separator())

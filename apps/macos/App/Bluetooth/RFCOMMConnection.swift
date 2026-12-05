@@ -22,12 +22,14 @@ final class RFCOMMConnection {
     private static let openTimeout = Duration.seconds(15)
 
     private let device: IOBluetoothDevice
+    private let serialChannelID: BluetoothRFCOMMChannelID
     private let delegate = ChannelDelegate()
     private var channel: IOBluetoothRFCOMMChannel?
     private var sdpWaiter: SDPQueryWaiter?
 
-    init(device: IOBluetoothDevice) {
+    init(device: IOBluetoothDevice, serialChannelID: BluetoothRFCOMMChannelID) {
         self.device = device
+        self.serialChannelID = serialChannelID
     }
 
     /// Connects and returns the channel plus the ordered stream of received byte chunks.
@@ -41,7 +43,7 @@ final class RFCOMMConnection {
             self?.abortPending()
         }
         defer { watchdog.cancel() }
-        let channelID = try await serialChannelID()
+        let channelID = try await verifySerialChannel()
         try await openChannel(channelID)
         guard let channel else { throw RFCOMMError.channelFailed(-1) }
         return (channel, delegate.incoming)
@@ -53,7 +55,9 @@ final class RFCOMMConnection {
         delegate.finish()
     }
 
-    private func serialChannelID() async throws -> BluetoothRFCOMMChannelID {
+    /// The device can advertise several SPP records, and the first one is not always the vendor channel. The
+    /// connection therefore uses the configured channel and fails if the device no longer advertises it.
+    private func verifySerialChannel() async throws -> BluetoothRFCOMMChannelID {
         if !device.isConnected() {
             let status = device.openConnection()
             guard status == 0 else { throw RFCOMMError.connectFailed(status) }
@@ -63,11 +67,16 @@ final class RFCOMMConnection {
         let started = device.performSDPQuery(query)
         guard started == 0 else { throw RFCOMMError.connectFailed(started) }
         try await query.wait()
-        let uuid = IOBluetoothSDPUUID(uuid16: TW230Model.sppServiceClassID)
-        guard let record = device.getServiceRecord(for: uuid) else { throw RFCOMMError.noSerialService }
+        let advertised = (device.services ?? []).compactMap { $0 as? IOBluetoothSDPServiceRecord }
+        guard advertised.contains(where: { Self.rfcommChannelID($0) == serialChannelID }) else {
+            throw RFCOMMError.noSerialService
+        }
+        return serialChannelID
+    }
+
+    private static func rfcommChannelID(_ record: IOBluetoothSDPServiceRecord) -> BluetoothRFCOMMChannelID? {
         var channelID: BluetoothRFCOMMChannelID = 0
-        guard record.getRFCOMMChannelID(&channelID) == 0 else { throw RFCOMMError.noSerialService }
-        return channelID
+        return record.getRFCOMMChannelID(&channelID) == 0 ? channelID : nil
     }
 
     private func openChannel(_ channelID: BluetoothRFCOMMChannelID) async throws {

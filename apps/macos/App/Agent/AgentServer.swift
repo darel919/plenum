@@ -11,8 +11,10 @@ import PlenumCore
 @MainActor
 final class AgentServer {
     private struct Subscriber {
+        let id: UUID
         let peer: LinePeer
         var sentTranscript = 0
+        var routingSuspended = false
     }
 
     private let controller: EarbudDeviceController
@@ -22,6 +24,9 @@ final class AgentServer {
     private var acceptSource: DispatchSourceRead?
     private var subscribers: [Subscriber] = []
     private var changeToken: ChangeObservers.Token?
+    var onMenuBarVisibility: ((Bool) -> Void)?
+    var onConnectBluetooth: (() -> Void)?
+    var onSetupBluetooth: (() -> Void)?
 
     init(controller: EarbudDeviceController, audio: AgentAudio, socketPath: String) {
         self.controller = controller
@@ -39,50 +44,55 @@ final class AgentServer {
     }
 
     private func acceptWindow() {
+        subscribers.removeAll { !$0.peer.isOpen }
         let fd = Darwin.accept(listener, nil, nil)
         guard fd >= 0 else { return }
         AgentSocket.ignoreBrokenPipe(fd)
+        let id = UUID()
         let peer = LinePeer(
             fd: fd,
-            onLine: { [weak self] in self?.handle($0) },
-            onClose: { [weak self] in self?.windowClosed() }
+            onLine: { [weak self] in self?.handle($0, from: id) },
+            onClose: { [weak self] in self?.windowClosed(id) }
         )
         peer.start()
-        var subscriber = Subscriber(peer: peer)
-        push(to: &subscriber)
-        subscribers.append(subscriber)
+        subscribers.append(Subscriber(id: id, peer: peer))
+        push(at: subscribers.count - 1)
     }
 
     /// The mic check belongs to a window. When that window goes, the check ends with it.
-    private func windowClosed() {
-        audio.setRoutingSuspended(false)
+    private func windowClosed(_ id: UUID) {
+        guard let index = subscribers.firstIndex(where: { $0.id == id }) else { return }
+        let suspended = subscribers[index].routingSuspended
+        subscribers[index].routingSuspended = false
+        if suspended { audio.setRoutingSuspended(subscribers.contains { $0.routingSuspended }) }
     }
 
     private func broadcast() {
         subscribers.removeAll { !$0.peer.isOpen }
         for index in subscribers.indices {
-            push(to: &subscribers[index])
+            push(at: index)
         }
     }
 
-    private func push(to subscriber: inout Subscriber) {
+    private func push(at index: Int) {
         let transcript = controller.transcript
-        subscriber.peer.send(
-            AgentUpdate(
-                connection: controller.connection,
-                state: controller.state,
-                notice: controller.notice,
-                lastEqualizer: controller.lastEqualizer,
-                smartMicEnabled: audio.smartMicEnabled,
-                ldacAutoEnabled: audio.ldacAutoEnabled,
-                hybridDeskMic: audio.hybridDeskMic,
-                micNotice: audio.micNotice,
-                transcript: transcript.lines(after: subscriber.sentTranscript)
-            ))
-        subscriber.sentTranscript = transcript.appendedCount
+        let peer = subscribers[index].peer
+        let update = AgentUpdate(
+            connection: controller.connection,
+            state: controller.state,
+            notice: controller.notice,
+            lastEqualizer: controller.lastEqualizer,
+            smartMicEnabled: audio.smartMicEnabled,
+            ldacAutoEnabled: audio.ldacAutoEnabled,
+            hybridDeskMic: audio.hybridDeskMic,
+            micNotice: audio.micNotice,
+            transcript: transcript.lines(after: subscribers[index].sentTranscript)
+        )
+        subscribers[index].sentTranscript = transcript.appendedCount
+        peer.send(update)
     }
 
-    private func handle(_ line: Data) {
+    private func handle(_ line: Data, from id: UUID) {
         guard let request = try? JSONDecoder().decode(AgentRequest.self, from: line) else { return }
         switch request {
         case .connect:
@@ -96,7 +106,16 @@ final class AgentServer {
         case .setSmartMic, .setLDACAuto, .setHybridDeskMic:
             handleAudioSwitch(request)
         case .setRoutingSuspended(let suspended):
-            audio.setRoutingSuspended(suspended)
+            if let index = subscribers.firstIndex(where: { $0.id == id }) {
+                subscribers[index].routingSuspended = suspended
+                audio.setRoutingSuspended(subscribers.contains { $0.routingSuspended })
+            }
+        case .setMenuBarVisible(let visible):
+            onMenuBarVisibility?(visible)
+        case .connectBluetooth:
+            onConnectBluetooth?()
+        case .setupBluetooth:
+            onSetupBluetooth?()
         }
     }
 

@@ -14,6 +14,7 @@ protocol DevicePopoverSurface: AnyObject {
     var sections: [(section: HUDSection, view: NSView)] { get }
     /// Views shown only while this device is selected, such as a connect button.
     var selectedOnlyViews: [NSView] { get }
+    func isSectionAvailable(_ section: HUDSection) -> Bool
     /// `onChange` runs after the device's state changes. `onLayoutChange` runs after a section changes height.
     func bind(onChange: @escaping () -> Void, onLayoutChange: @escaping () -> Void)
     /// Removes the callback that `bind` registered with the device.
