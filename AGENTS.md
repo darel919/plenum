@@ -54,6 +54,8 @@ With no supported device connected, the app must do nothing: no polling, no time
   listens on one local socket, `~/Library/Application Support/Plenum/agent.sock`, so a window can reach it. The agent
   must run while the window is closed because the earbud link lives there, so that socket is the one open socket
   while idle. Measured idle: about 4 MB footprint, one listening socket, no timers.
+- When an earbud session connects, the agent starts a separate menu bar process for quick controls and stops it
+  when the session disconnects. The observer uses connection events and does not poll while idle.
 - The agent also starts at login through a launchd job that `App/App/LoginAgentItem.swift` registers from the
   bundle. The earbud link has to be up before any window opens, so the agent cannot wait for the window. The menu
   item Start Agent at Login turns it off. Measured under launchd: 3.9 MB footprint, one listening socket.

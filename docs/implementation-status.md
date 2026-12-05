@@ -32,10 +32,14 @@ it will be used, such as GitHub Actions or a published release.
 | Idle run | Launch the bundled app, sample 5 s later | 78 MB resident, 0.0% CPU, 0 open sockets. Footprint not measured this time |
 | Idle agent | `footprint -p` on the agent pid, with the window connected | 4097 KB footprint, one listening socket plus the window's connection, no Dock or menu bar icon. The earbud link is down, so the audio listeners are off |
 | Window closed | Close the window, check processes | Window app quits, agent stays at about 4 MB |
+
 | Hybrid desk mic | Expand Device, check "Hybrid desk mic", then `system_profiler SPAudioDataType` for "Default Input Device" | Default input moves to MacBook Air Microphone and back to the earbuds on uncheck. Passes after the `AudioDevices.scalar` fix |
 | Smart call switching and LDAC auto | Needs the earbuds connected | Not verified on hardware. The earbud link fails with "The earbuds did not answer". Before the `scalar` fix, their CoreAudio transport read was nil, so they could never have acted |
 | CI workflow | Ruby YAML parse of `ci.yml` | Parses. Jobs: `lint`, `test`, `release` |
 | Web `generate`, tests, typecheck | `npm run generate`, `npx vitest run`, `npm run typecheck` in `apps/web/` | Exit 0. 83 of 83 tests pass. Precache has 20 entries |
+
+When an earbud session is connected, a separate menu bar process provides quick controls. Its live lifecycle and
+resource use still need verification. Nest discovery remains available while the window is open.
 
 ## Web console
 

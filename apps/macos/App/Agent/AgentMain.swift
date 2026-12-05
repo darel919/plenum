@@ -16,13 +16,31 @@ enum AgentMain {
             let server = AgentServer(
                 controller: controller, audio: audio, socketPath: try AgentEndpoint.socketPath())
             try server.start()
+            var menuBar: Process?
+            let menuBarObserver = controller.addObserver {
+                if controller.isConnected {
+                    guard menuBar?.isRunning != true, let executable = Bundle.main.executableURL else { return }
+                    let process = Process()
+                    process.executableURL = executable
+                    process.arguments = ["--menu-bar"]
+                    do {
+                        try process.run()
+                        menuBar = process
+                    } catch {
+                        NSLog("Plenum could not start its menu bar: \(error)")
+                    }
+                } else if let process = menuBar {
+                    if process.isRunning { process.terminate() }
+                    menuBar = nil
+                }
+            }
             let watcher = EarbudPresenceWatcher(
                 onConnected: { Task { await controller.connect() } },
                 onDisconnected: { controller.disconnect() }
             )
             watcher.start()
             // The run loop keeps the IOBluetooth notifications and the socket sources alive.
-            withExtendedLifetime((lock, server, watcher)) {
+            withExtendedLifetime((lock, server, watcher, menuBarObserver)) {
                 RunLoop.main.run()
             }
             exit(0)

@@ -6,15 +6,27 @@ import AppKit
 /// The window app. The earbud link lives in the background agent, so this process only shows the window and
 /// quits when the window closes. Each view is built when the window opens and released when it closes.
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+    private let menuBarOnly: Bool
     private let controller = EarbudController()
     private let nest = NestController()
     private lazy var host = HostFeatures(controller: controller)
     private lazy var console = HexConsoleWindowController(controller: controller)
     private var mainWindow: MainWindowController?
+    private var statusItem: NSStatusItem?
+    private var popover: NSPopover?
     let updates = UpdateController()
 
+    init(menuBarOnly: Bool = false) {
+        self.menuBarOnly = menuBarOnly
+        super.init()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if menuBarOnly {
+            startMenuBar()
+            return
+        }
         enableLoginAgentOnFirstLaunch()
         NSApp.mainMenu = MainMenuBuilder.make(target: self)
 
@@ -30,6 +42,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.start()
         updates.checkAtLaunch()
         window.show()
+    }
+
+    private func startMenuBar() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.image = NSImage(systemSymbolName: "headphones", accessibilityDescription: "Plenum")
+        item.button?.target = self
+        item.button?.action = #selector(togglePopover)
+        statusItem = item
+        controller.start()
+    }
+
+    @objc private func togglePopover() {
+        if let popover, popover.isShown {
+            popover.performClose(nil)
+            return
+        }
+        guard let button = statusItem?.button else { return }
+        let hud = HUDViewController(
+            surfaces: makeSurfaces(),
+            style: .popover(openWindow: { [weak self] in
+                self?.openWindowFromMenuBar()
+            }))
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.delegate = self
+        popover.contentViewController = hud
+        self.popover = popover
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        (popover?.contentViewController as? HUDViewController)?.unbind()
+        popover = nil
+    }
+
+    private func openWindowFromMenuBar() {
+        popover?.performClose(nil)
+        guard let executable = Bundle.main.executableURL else { return }
+        let process = Process()
+        process.executableURL = executable
+        try? process.run()
     }
 
     /// Closing the window quits the app. The agent keeps the earbud link running.

@@ -74,6 +74,7 @@ final class EarbudDeviceController {
             self.session = session
             startEventLoop(session)
             startPump(incoming, into: session)
+            notice = nil
             connection = .connected(name: device.name ?? TW230Model.displayName)
             notifyChange()
             await refreshAll()

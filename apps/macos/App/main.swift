@@ -8,7 +8,8 @@ if CommandLine.arguments.contains("--agent") {
 }
 
 let application = NSApplication.shared
-let delegate = AppDelegate()
+let menuBarOnly = CommandLine.arguments.contains("--menu-bar")
+let delegate = AppDelegate(menuBarOnly: menuBarOnly)
 application.delegate = delegate
-application.setActivationPolicy(.regular)
+application.setActivationPolicy(menuBarOnly ? .accessory : .regular)
 application.run()
