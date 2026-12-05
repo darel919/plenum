@@ -1,52 +1,72 @@
-# EarFun Studio Control
+# Plenum
 
-Controls the EarFun Air Pro 4i (`TW230`) from a macOS menu bar app and a static web console.
-Everything runs on your machine. No server, no account, no telemetry.
+Plenum controls supported devices from a macOS app and a static web console. Everything runs on your
+machine. The only request the macOS app makes to GitHub on its own is the update check at launch. You can turn it
+off in the menu.
 
-- **macOS** (`macos/`): AppKit menu bar app, Swift 6, macOS 26+.
-- **Web** (`web/`): Nuxt 4 static SPA with Web Serial. Use Chrome, Edge or Brave on a desktop.
-- **Protocol** (`protocol/`): the canonical command table shared by both clients.
+- **macOS** (`apps/macos/`): AppKit window app with a background agent, Swift 6, macOS 26 or later.
+- **Web** (`apps/web/`): Nuxt 4 static site. Device access uses Web Serial, so use Chrome, Edge or Brave on a desktop.
+- **Devices** (`DeviceProfiles/`): one folder per device, with its manifest, protocol notes and status.
+  [DeviceProfiles/README.md](DeviceProfiles/README.md) lists the devices and explains how to add one.
 
-Status and gaps: [`docs/implementation-status.md`](docs/implementation-status.md).
-Protocol and deviations from the PRD: [`docs/protocol.md`](docs/protocol.md).
+Project status: [docs/implementation-status.md](docs/implementation-status.md).
+Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Working with AI agents: [AGENTS.md](AGENTS.md).
 
 ## macOS
 
-Pair the earbuds in System Settings first. The app finds them by name.
+Pair Bluetooth devices in System Settings first. Choose your earbuds in the window. The app remembers them by
+Bluetooth address, not by name.
 
 ```sh
-cd macos
-swift test                     # protocol, device logic, audio and session tests
-../scripts/bundle-macos.sh     # builds macos/build/EarFun Studio Control.app
-open "build/EarFun Studio Control.app"
+cd apps/macos
+swift test
+cd ../..
+scripts/bundle-macos.sh      # writes apps/macos/build/Plenum.app and the release archive
+open apps/macos/build/Plenum.app
 ```
 
-Option-Shift-E opens the controls. The menu bar icon's right-click menu has reconnect, the hex console
-and About. Keep only one app connected to the earbuds at a time.
+Opening Plenum shows the controls. Closing the window quits it, and the background agent keeps the earbud link. The
+main menu has reconnect, the hex console, update checks, and About. Quit any other app that controls the same device
+before you connect it here.
+
+## Releases and updates
+
+Each push to `main` publishes a GitHub release. The release name is `v<VERSION>-<YYYYMMDD>-<commit>`, for example
+`v0.1.0-20261205-5a3130cf`. The version comes from the `VERSION` file. The commit part is the first eight hex digits
+of the commit the app was built from. Each release has a `Plenum-<tag>.zip` archive and a matching `.sha256` file.
+
+The app compares its commit with the latest release. It checks at launch, and Check for Updates in the menu runs a
+check on demand. An update downloads the archive, checks its SHA-256, confirms it is the same release, then replaces
+the app and reopens it. A matching checksum shows that the download is intact. It does not show who built it. The app
+is ad-hoc signed and not notarized.
 
 ## Web
 
 ```sh
-cd web
+cd apps/web
 npm install
-npm test                       # protocol, device logic, audio and session tests
-npx nuxi typecheck
-npm run generate               # static site in .output/public
+npm test
+npm run typecheck
+npm run generate      # static site in .output/public
 ```
 
-Serve `.output/public` from any static host or a local file server. Set `NUXT_PUBLIC_SOURCE_URL` to the
-repository URL before you publish, so the footer link appears (AGPL-3.0 section 13).
+Serve `.output/public` from any static host or a local file server. The footer links to the repository. Set
+`NUXT_PUBLIC_SOURCE_URL` to point it at a fork (AGPL-3.0 section 13).
 
 ## Repository layout
 
 ```
-protocol/            canonical command table and golden test vectors
-tools/               reference encoder that generates the vectors
-macos/Sources/EarFunCore/        protocol, device state, safety policy, session, audio math
-macos/Sources/EarFunStudioControl/  AppKit UI, IOBluetooth, CoreAudio, NSWorkspace
-web/app/core/        the same protocol in TypeScript, reading protocol/earfun-tw230.json
-web/app/components/  console panels
-docs/                protocol notes and implementation status
+DeviceProfiles/                 per-device folders: manifest, spec and test vectors, protocol notes, status
+apps/macos/Sources/PlenumCore/  device-independent Swift: driver protocol, manifests, audio math, updates
+apps/macos/DeviceProfiles/      Swift code for each device
+apps/macos/App/                 window app, and the headless agent in App/Agent: controllers, Bluetooth, audio, updates
+apps/macos/Tests/               one test target per module
+apps/web/app/core/              the protocol in TypeScript, reading DeviceProfiles/
+apps/web/app/components/        console panels
+tools/                          reference generators for device test vectors
+scripts/                        bundle-macos.sh builds the app and the release archive
+docs/                           project-wide docs: implementation status
+VERSION                         the app version that release tags use
 ```
 
 ## Licence

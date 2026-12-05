@@ -2,7 +2,7 @@
 
 This is a draft of the terms in PRD §7.2. It has not been reviewed by a lawyer.
 
-By submitting a contribution (code, documentation or other material) to EarFun Studio Control, you agree to these terms.
+By submitting a contribution (code, documentation or other material) to Plenum, you agree to these terms.
 
 1. **You keep your copyright.** You remain the copyright holder of what you write.
 2. **You grant a license to the project owner.** You grant the project owner a perpetual, irrevocable, worldwide,

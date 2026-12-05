@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>Plenum</string>
+    <key>CFBundleDisplayName</key>
+    <string>Plenum</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.plenum.app</string>
+    <key>CFBundleExecutable</key>
+    <string>Plenum</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>26.0</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright (C) 2026 darel919. All rights reserved. AGPL-3.0-only.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Plenum shows a level meter for the microphone you pick. Nothing is recorded or sent.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Plenum talks to your EarFun Air Pro 4i over Bluetooth to change its settings.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Plenum finds Google Cast speakers such as the Nest Mini on your network so it can change their volume.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>Plenum sends the Mac's system audio to your Google Cast speaker when you turn on Play Mac audio. Nothing is recorded to disk.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_googlecast._tcp</string>
+    </array>
+    <key>PlenumUpdateRepository</key>
+    <string>darel919/plenum</string>
+    <key>EFSourceURL</key>
+    <string>https://github.com/darel919/plenum</string>
+</dict>
+</plist>

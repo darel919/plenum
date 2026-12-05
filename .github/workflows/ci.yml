@@ -1,0 +1,102 @@
+# Copyright (C) 2026 darel919. All rights reserved.
+# SPDX-License-Identifier: AGPL-3.0-only
+# Branch pushes run lint only. Pull requests into main run the full suite. A push to main builds the app and
+# publishes a GitHub release, because the suite already passed on the pull request that was merged.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  lint:
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift-format (strict)
+        working-directory: apps/macos
+        run: xcrun swift-format lint --strict --recursive App DeviceProfiles Sources Tests Package.swift
+
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift-format (strict)
+        working-directory: apps/macos
+        run: xcrun swift-format lint --strict --recursive App DeviceProfiles Sources Tests Package.swift
+      - name: Cache SwiftPM build
+        uses: actions/cache@v4
+        with:
+          path: apps/macos/.build
+          key: spm-${{ runner.os }}-${{ hashFiles('apps/macos/Package.swift', 'apps/macos/**/*.swift') }}
+          restore-keys: |
+            spm-${{ runner.os }}-
+      - name: Swift tests
+        working-directory: apps/macos
+        run: swift test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: npm ci
+      - name: Web tests
+        working-directory: apps/web
+        run: npm test
+      - name: Web typecheck
+        working-directory: apps/web
+        run: npm run typecheck
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache SwiftPM build
+        uses: actions/cache@v4
+        with:
+          path: apps/macos/.build
+          key: spm-${{ runner.os }}-${{ hashFiles('apps/macos/Package.swift', 'apps/macos/**/*.swift') }}
+          restore-keys: |
+            spm-${{ runner.os }}-
+      - name: Bundle macOS app
+        run: scripts/bundle-macos.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: npm ci
+      - name: Generate web app
+        working-directory: apps/web
+        run: npm run generate
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="$(cat apps/macos/build/release-tag.txt)"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release $TAG already exists; nothing to publish."
+            exit 0
+          fi
+          gh release create "$TAG" \
+            "apps/macos/build/Plenum-$TAG.zip" \
+            "apps/macos/build/Plenum-$TAG.zip.sha256" \
+            --target "$GITHUB_SHA" --title "Plenum $TAG" --generate-notes

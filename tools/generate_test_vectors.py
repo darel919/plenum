@@ -1,15 +1,15 @@
 # Copyright (C) 2026 darel919. All rights reserved.
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Writes protocol/test-vectors.json from an independent reference encoder.
+"""Writes DeviceProfiles/EarFunAirPro4i/test-vectors.json from an independent reference encoder.
 
-The macOS (EarFunCore) and web (web/app/core) implementations must both reproduce
+The macOS (EarFunAirPro4i) and web (apps/web/app/core) implementations must both reproduce
 these bytes exactly. Run: python3 tools/generate_test_vectors.py
 """
 import json
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SPEC = json.loads((ROOT / "protocol" / "earfun-tw230.json").read_text())
+SPEC = json.loads((ROOT / "DeviceProfiles" / "EarFunAirPro4i" / "spec.json").read_text())
 
 
 def checksum(payload: bytes) -> int:
@@ -82,6 +82,6 @@ def build() -> dict:
 
 
 if __name__ == "__main__":
-    out = ROOT / "protocol" / "test-vectors.json"
+    out = ROOT / "DeviceProfiles" / "EarFunAirPro4i" / "test-vectors.json"
     out.write_text(json.dumps(build(), indent=2) + "\n")
     print(f"wrote {out}")

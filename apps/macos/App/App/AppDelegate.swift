@@ -1,0 +1,92 @@
+// Copyright (C) 2026 darel919. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import AppKit
+
+/// The window app. The earbud link lives in the background agent, so this process only shows the window and
+/// quits when the window closes. Each view is built when the window opens and released when it closes.
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let controller = EarbudController()
+    private let nest = NestController()
+    private lazy var host = HostFeatures(controller: controller)
+    private lazy var console = HexConsoleWindowController(controller: controller)
+    private var mainWindow: MainWindowController?
+    let updates = UpdateController()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        enableLoginAgentOnFirstLaunch()
+        NSApp.mainMenu = MainMenuBuilder.make(target: self)
+
+        let window = MainWindowController(makeHUD: { [weak self] in
+            HUDViewController(surfaces: self?.makeSurfaces() ?? [], style: .window)
+        })
+        window.onWillShow = { [weak self] in self?.nest.startDiscovery() }
+        window.onDidClose = { [weak self] in self?.nest.stopDiscovery() }
+        mainWindow = window
+
+        host.automation.startIfEnabled()
+
+        controller.start()
+        updates.checkAtLaunch()
+        window.show()
+    }
+
+    /// Closing the window quits the app. The agent keeps the earbud link running.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
+
+    private func makeSurfaces() -> [any DevicePopoverSurface] {
+        [
+            EarbudPopoverSurface(
+                controller: controller, host: host, openConsole: { [weak self] in self?.console.show() }
+            ),
+            NestPopoverSurface(nest: nest),
+        ]
+    }
+
+    private static let loginAgentPreparedKey = "loginAgentPrepared"
+
+    /// Runs the agent at login by default. The first launch sets this once, so turning it off in the menu stays off.
+    private func enableLoginAgentOnFirstLaunch() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: Self.loginAgentPreparedKey) else { return }
+        defaults.set(true, forKey: Self.loginAgentPreparedKey)
+        setLoginAgent(true)
+    }
+
+    private func setLoginAgent(_ enabled: Bool) {
+        do {
+            try LoginAgentItem.setEnabled(enabled)
+        } catch {
+            NSLog("Plenum could not change the login agent: \(error)")
+        }
+    }
+
+    @objc func toggleLoginAgent(_ sender: NSMenuItem) {
+        setLoginAgent(LoginAgentItem.status != .enabled)
+        sender.state = LoginAgentItem.status == .enabled ? .on : .off
+    }
+
+    @objc func reconnectEarbuds() {
+        Task { await controller.connect() }
+    }
+
+    @objc func openConsole() {
+        console.show()
+    }
+
+    @objc func showAbout() {
+        AboutPanel.show()
+    }
+
+    @objc func checkForUpdates() {
+        updates.checkNow()
+    }
+
+    @objc func toggleLaunchCheck(_ sender: NSMenuItem) {
+        updates.checksAtLaunch.toggle()
+        sender.state = updates.checksAtLaunch ? .on : .off
+    }
+}

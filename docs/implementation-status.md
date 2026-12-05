@@ -1,74 +1,74 @@
-# PRD implementation status
+# Project status
 
-Read this with the PRD. "Built" means the code exists and has been compiled or tested here.
-"Hardware" means it has not been run against an earbud, so it is unverified.
+This page covers the project as a whole. Device status lives in each device's folder.
+[DeviceProfiles/README.md](../DeviceProfiles/README.md) lists the devices and links to their status files.
 
-## What was run
+"Built" means the code exists and was compiled or tested in this repository. "Unverified" means it has not run where
+it will be used, such as GitHub Actions or a published release.
+
+## Releases and updates
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Release on push to `main` | Built, unverified on GitHub | The `release` job in `.github/workflows/ci.yml` parses as YAML. It has not run on GitHub, so the `macos-26` runner and the cache steps are unverified |
+| Archive and checksum | Built, checked locally | `scripts/bundle-macos.sh` writes `Plenum-<tag>.zip`, its `.sha256`, and `release-tag.txt` |
+| Update check | Built, unverified end to end | Runs at launch and from the menu. The live feed returns 404 until a release exists, so the success path has not run |
+| Install and relaunch | Built, unverified end to end | Downloads, checks the checksum, unpacks, checks the package, then a helper swaps the bundle after the app quits. Needs a published release to run |
+| Code signing | Ad-hoc only | Developer ID signing and notarization need an Apple Developer account |
+
+## Checks run
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Swift core, app build | `swift build` in `macos/` | Passes, no warnings |
-| Swift tests | `swift test` in `macos/` | 65 tests in 12 suites pass |
-| Release bundle | `scripts/bundle-macos.sh` | Builds and ad-hoc signs `EarFun Studio Control.app` |
-| App launch | run the built binary for 4 s | Stays up, no crash |
-| Web tests | `npx vitest run` in `web/` | 54 tests pass |
-| Web typecheck | `npx nuxi typecheck` | 0 errors |
-| Web static build | `npx nuxi generate` | Builds `.output/public`, service worker precaches 20 files |
+| Strict lint | `xcrun swift-format lint --strict --recursive App DeviceProfiles Sources Tests Package.swift` in `apps/macos/` | Exit 0 |
+| Build with tests | `swift build --build-tests` in `apps/macos/` | Exit 0 |
+| Swift tests | `swift test` in `apps/macos/` | Exit 0. No failing tests |
+| Web tests | `npx vitest run` in `apps/web/` | 83 of 83 pass in 9 files |
+| Web typecheck | `npm run typecheck` in `apps/web/` | Exit 0 |
+| Release bundle | `scripts/bundle-macos.sh` | Exit 0. Built `v0.1.0-20261205-5a3130cf` |
+| Archive checksum | `shasum -a 256 -c` on the `.sha256` file | OK |
+| Unpacked archive | `ditto -x -k`, then read `PlenumCommit` and run `codesign --verify --strict` | Commit `5a3130cf`, signature valid |
+| Live release feed | GET `releases/latest` for the update repository | HTTP 404. No release exists yet |
+| Idle run | Launch the bundled app, sample 5 s later | 78 MB resident, 0.0% CPU, 0 open sockets. Footprint not measured this time |
+| Idle agent | `footprint -p` on the agent pid, with the window connected | 4097 KB footprint, one listening socket plus the window's connection, no Dock or menu bar icon. The earbud link is down, so the audio listeners are off |
+| Window closed | Close the window, check processes | Window app quits, agent stays at about 4 MB |
+| Hybrid desk mic | Expand Device, check "Hybrid desk mic", then `system_profiler SPAudioDataType` for "Default Input Device" | Default input moves to MacBook Air Microphone and back to the earbuds on uncheck. Passes after the `AudioDevices.scalar` fix |
+| Smart call switching and LDAC auto | Needs the earbuds connected | Not verified on hardware. The earbud link fails with "The earbuds did not answer". Before the `scalar` fix, their CoreAudio transport read was nil, so they could never have acted |
+| CI workflow | Ruby YAML parse of `ci.yml` | Parses. Jobs: `lint`, `test`, `release` |
+| Web `generate`, tests, typecheck | `npm run generate`, `npx vitest run`, `npm run typecheck` in `apps/web/` | Exit 0. 83 of 83 tests pass. Precache has 20 entries |
 
-Not run: the earbuds themselves, a Bluetooth link, a browser UI session, VoiceOver, and the Android,
-iOS and Chrome OS paths. Anything that needs them is marked Hardware below.
+## Web console
 
-## Milestone status
-
-| Milestone | Built | Not built or unverified |
+| Area | Status | Notes |
 | --- | --- | --- |
-| 1. Governance and protocol | LICENSE, SPDX headers, codec in Swift and TS, golden vectors, spec JSON | HCI snoop capture (needs the earbuds and an Android phone). Protocol taken from external protocol reference instead (see docs/protocol.md) |
-| 2. macOS core and HUD | Status item, popover with glass shell, battery rings, noise capsule with spring pill, bento tiles, EQ and touch drawers, popover that detaches into a window, About panel, hot key Option-Shift-E | Cold render time, 120 Hz, VoiceOver audit, Light/Dark and Reduce Transparency checks (Hardware) |
-| 3. Spatial and voice | Aggregate device creation, USB-C LDAC switch on 88.2 kHz+, hybrid desk mic, earbuds input rate (wide vs narrow) | Forcing 16 kHz mSBC (no public API). Voice Isolation hookup. Verifying 5.1 HRTF rendering (Hardware) |
-| 4. Web console | Nuxt 4 static SPA with Pinia, Nuxt UI v3, PWA, Web Serial transport, mic meter, EQ editor with AutoEQ paste, gesture mapper, hex console | Web Bluetooth GATT (no service UUID is documented). Android and iOS control (Web Serial is not on those platforms). Offline PWA audit and NVRAM checks on Android (Hardware) |
-| 5. Context and safe explorer | Profiles by frontmost app with editable app lists, panic revert with baseline, read-only prober, battery log with discharge rate | Primary-mic drain tracking (no role opcode for this model). Verified profile transitions (Hardware) |
+| Offline app shell | Built, unverified in a browser | `@vite-pwa/nuxt` precaches the page and its `_nuxt` assets. Device traffic never goes through the service worker |
+| Bundle size | Accepted miss | `nuxt generate` output is 163.5 KiB gzipped, against the PRD target of 75 KB. The project owner accepted this for the current release. The cause has not been measured |
 
-## Functional requirements
+## PRD audit (project-wide items)
 
-| ID | Status | Note |
+Device items are tracked in each device's `STATUS.md`. This table covers the items that span devices.
+
+| PRD item | Status | Notes |
 | --- | --- | --- |
-| FR-01 Telemetry | Built | L/R/case battery, firmware, codec. The 1.5 s target is unmeasured |
-| FR-02 Noise modes | Built | Off, Ambient (standard or natural), ANC (standard, balanced, wind, adaptive) |
-| FR-03 Game and 3D | Partial | Game mode built. 3D Theater not offered by this model's evidence |
-| FR-04 LDAC / multipoint | Built | Flipper: LDAC turns off conflicting modes first |
-| FR-05 Mic quality | Partial | Hybrid desk mic and a live meter on both clients. 16 kHz mSBC enforcement and 6-mic ENC/sidetone not possible or not offered |
-| FR-06 Liquid Glass HUD | Built | `NSGlassEffectView` shell, continuous corners, spring pill, haptic detent at 0 dB, detachable popover. Visual check is Hardware |
-| FR-07 5.1 aggregate | Built, Hardware | Aggregate device with drift compensation. Whether macOS then applies HRTF is unverified |
-| FR-08 10-band EQ and AutoEQ | Built | ±6 dB steps (not ±10). 80 ms write debounce on macOS. JSON via paste or file; no URL fetch |
-| FR-09 Touch and lock | Built | Per-earbud touch off. Play/Pause guard. No `0x0335` lock |
-| FR-10 Power and safety | Built | Voice prompt, volume limit, auto power-off, confirmed power off, find |
-| FR-11 Context rules | Built | macOS only. Four starting profiles from PRD §4.4, with app lists you can edit in Device (press Return). Cinema omits 3D; Focus omits the custom AutoEQ curve |
-| FR-12 Prober and console | Partial | Read-all, log, baseline, panic revert. No probing of unmapped registers, by design |
-| FR-13 AGPL and attribution | Built | LICENSE, headers, About panel, web footer. Source link needs your repo URL |
+| FR-01 Capability and quirks engine | Built | `DeviceCapabilityManifest` in Swift (`PlenumCore`) and TypeScript (`core/device/manifest.ts`). The 120 ms switch time is unmeasured |
+| FR-08 Liquid Glass UI | Built, visual checks open | Materials and spring pill are in the macOS client. VoiceOver, Light/Dark and Reduce Transparency checks need people and a display |
+| FR-13 AGPL and CLA governance | Built | `LICENSE` and `CLA.md` are present. The macOS About panel and the web footer link to the source |
+| Window footprint under 18 MB | Not met, accepted by the owner | The window app measured 61 MB once. The agent is 2.9 to 4.1 MB idle |
+| Cold launch under 50 ms, 120 Hz | Unmeasured | Needs a timed run on the Mac |
+| Global shortcut summoning (Milestone 4) | Removed by owner decision | The hot key went with the windowed migration. Not rebuilt |
+| App-aware rules (FR-11, FR-12) | Built, window only | Owner decision: rules run while the window is open, so the idle agent keeps its footprint |
+| Agent starts at login | Built, reboot check open | `LoginAgentItem` registers the launchd job from the bundle. It runs now with a 3.9 MB footprint. macOS may ask for approval under Login Items. The menu item Start Agent at Login turns it off |
 
-## Blocked items, and why
+## Decisions
 
-| Item | Blocker |
-| --- | --- |
-| Hardware exit gates (connection, NVRAM persistence, latency, 120 Hz, VoiceOver, offline PWA, Android NVRAM writes) | Need the earbuds, an Android phone and a human reviewer. Not available here |
-| BLE `0x5A70` battery from adverts | The advert layout is unknown. The hex console's Watch Adverts shows raw payloads so the layout can be read off a capture |
-| Web Bluetooth GATT, Android and iOS control | No GATT UUIDs are documented for this model. Web Serial is not available on Android or iOS |
-| Forced 16 kHz mSBC, Voice Isolation hookup | No public macOS API forces the codec. Voice Isolation is a system setting |
-| PRD `FF 04` framing on the device | The §2.1 codec is built and tested in both clients (`PRDFrame`, `prd-frame.ts`), but the device path uses the `EF` frame, because the evidence for this model is `EF`. The PRD codec is unverified against hardware |
-
-## Layout changes from the PRD
-
-- **Bento grid (PRD §3.1).** Game Mode, LDAC Hi-Res, Two Devices and Find Earbuds. The PRD's 5.1 Spatial tile is
-  dropped because this model has no spatial audio. Studio Mic moved to the Device section as hybrid desk mic.
-- **Web console (PRD §5.1).** The file tree differs: panels are `components/` (one per PRD name, plus `DeviceSettingsPanel`),
-  and core logic is under `app/core/`, not as composables. The PRD's composables for the prober, AutoEQ and the mic meter exist.
-- **Packaging.** macOS builds with SwiftPM and `scripts/bundle-macos.sh`, not an Xcode project.
-
-## Open items that need you
-
-1. **Repository URL.** Set `EFSourceURL` in `macos/Support/Info.plist` and `NUXT_PUBLIC_SOURCE_URL` for the
-   web build. Without them, the About panel and footer show no source link (AGPL section 13).
-2. **Copyright holder.** Headers say `darel919`, from your git config. Change it if you want another name.
-3. **CLA.md.** It is a draft of the PRD's terms, not reviewed by a lawyer.
-4. **Hardware checks.** The list at the end of docs/protocol.md. The most important one is the flat-EQ
-   master gain.
+1. Tag suffix: resolved. The tag uses the first eight hex digits of the commit, such as `5a3130cf`. The example in the
+   request, `77hsgyuq`, cannot come from git because it is not hex. The example also used version 0.0.1, while
+   `VERSION` says 0.1.0.
+2. Update check on by default: resolved. Each launch makes one request to GitHub. That conflicts with the project's
+   zero-external-calls goal, and the project owner chose the default knowing this. The menu turns it off.
+3. Signing: open. The checksum shows the download is intact, not who built it. Developer ID signing and notarization
+   need an Apple Developer account.
+4. Uncommitted work: open. A local bundle reads the working tree, but its tag uses HEAD, so a local archive can contain
+   changes that its tag does not describe. CI builds a clean checkout, so a published release matches its commit.
+5. Device protocol gaps: waiting on evidence. The owner will send an HCI snoop capture for one device. Until it
+   is reviewed, the gaps listed in that device's `STATUS.md` stay unbuilt. Gaps with no public protocol stay open.

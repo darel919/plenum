@@ -1,0 +1,46 @@
+{
+  "identity": {
+    "deviceID": "earfun-air-pro-4i",
+    "displayName": "EarFun Air Pro 4i",
+    "modelCode": "TW230",
+    "transportType": "bluetoothDual"
+  },
+  "telemetrySchema": {
+    "metrics": [
+      "leftBattery",
+      "rightBattery",
+      "caseBattery",
+      "activeCodec"
+    ]
+  },
+  "controlModules": {
+    "noiseControlModes": [
+      "off",
+      "ambient",
+      "anc"
+    ],
+    "eqBands": 10,
+    "dspToggles": [
+      "gameMode",
+      "ldac",
+      "multipoint"
+    ],
+    "gestureSlots": 8,
+    "castRoutingOptions": []
+  },
+  "audioPipeline": {
+    "nativeCodecs": [
+      "AAC",
+      "SBC",
+      "LDAC"
+    ],
+    "supports51AggregateHRTF": true,
+    "supportsWidebandMSBC": false,
+    "supportsLosslessCastFLAC": false
+  },
+  "quirks": [
+    "ldacDisablesMultipoint",
+    "macOsBlocksNativeLdac",
+    "hfpDropsToMono"
+  ]
+}

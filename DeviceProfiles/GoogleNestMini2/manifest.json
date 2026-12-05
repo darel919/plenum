@@ -1,0 +1,37 @@
+{
+  "identity": {
+    "deviceID": "google-nest-mini-2",
+    "displayName": "Google Nest Mini (2nd Gen)",
+    "modelCode": "Google Nest Mini",
+    "transportType": "googleCast"
+  },
+  "telemetrySchema": {
+    "metrics": [
+      "wifiSignalDbm",
+      "sampleRateHz"
+    ]
+  },
+  "controlModules": {
+    "noiseControlModes": [],
+    "eqBands": 2,
+    "dspToggles": [
+      "bassTrebleEQ"
+    ],
+    "gestureSlots": 0,
+    "castRoutingOptions": [
+      "castLossless",
+      "airPlayBridge",
+      "btOut"
+    ]
+  },
+  "audioPipeline": {
+    "nativeCodecs": [],
+    "supports51AggregateHRTF": false,
+    "supportsWidebandMSBC": false,
+    "supportsLosslessCastFLAC": true
+  },
+  "quirks": [
+    "noNativeMacOsCastAudio",
+    "gen2OnlyStereoPairing"
+  ]
+}
