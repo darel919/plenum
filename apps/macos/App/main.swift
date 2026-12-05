@@ -7,10 +7,6 @@ if CommandLine.arguments.contains("--agent") {
     AgentMain.run()
 }
 
-if CommandLine.arguments.contains("--case-alert") {
-    CaseAlert.run()
-}
-
 let application = NSApplication.shared
 let menuBarOnly = CommandLine.arguments.contains("--menu-bar")
 let delegate = AppDelegate(menuBarOnly: menuBarOnly)

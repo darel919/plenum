@@ -15,7 +15,6 @@ final class CaseNotifications: NSObject, UNUserNotificationCenterDelegate {
     private let controller: EarbudDeviceController
     private let center = UNUserNotificationCenter.current()
     private var notificationsEnabled = false
-    private var alertProcess: Process?
     private var connectionTimeout: Task<Void, Never>?
     var onSetup: (() -> Void)?
 
@@ -38,7 +37,7 @@ final class CaseNotifications: NSObject, UNUserNotificationCenterDelegate {
                 onReady(notificationsEnabled)
             } catch {
                 NSLog("Plenum could not request notification access: \(error)")
-                onReady(true)
+                onReady(false)
             }
         }
     }
@@ -56,10 +55,7 @@ final class CaseNotifications: NSObject, UNUserNotificationCenterDelegate {
             content.title = "Nearby earbuds may be yours"
             content.body = "A Fast Pair case may have opened. Connect your selected earbuds?"
         }
-        guard notificationsEnabled else {
-            showAlert(name: candidate == .supportedModel ? "known" : "nearby", paired: paired)
-            return
-        }
+        guard notificationsEnabled else { return }
         content.categoryIdentifier = paired ? Self.connectCategory : Self.setupCategory
         let request = UNNotificationRequest(identifier: "earbud-case", content: content, trigger: nil)
         center.add(request)
@@ -86,7 +82,6 @@ final class CaseNotifications: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func connect() {
-        alertProcess = nil
         guard connectionTimeout == nil else { return }
         guard let device = PairedEarbudFinder.chosenEarbud() else {
             openBluetoothSettings()
@@ -129,10 +124,7 @@ final class CaseNotifications: NSObject, UNUserNotificationCenterDelegate {
 
     private func connectionFailed(_ status: IOReturn) {
         NSLog("Plenum could not connect the earbuds: \(status)")
-        guard notificationsEnabled else {
-            showAlert(name: "failure", paired: false)
-            return
-        }
+        guard notificationsEnabled else { return }
         let content = UNMutableNotificationContent()
         content.title = "Could not connect the earbuds"
         content.body = "Make sure they are nearby, then check Bluetooth Settings."
@@ -152,23 +144,7 @@ final class CaseNotifications: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    private func showAlert(name: String, paired: Bool) {
-        guard alertProcess?.isRunning != true else { return }
-        guard let executable = Bundle.main.executableURL else { return }
-        let process = Process()
-        process.executableURL = executable
-        process.arguments = ["--case-alert", name, paired ? "connect" : "setup"]
-        do {
-            try process.run()
-            alertProcess = process
-        } catch {
-            NSLog("Plenum could not show the earbud alert: \(error)")
-        }
-    }
-
     func clearAlert() {
         center.removeDeliveredNotifications(withIdentifiers: ["earbud-case"])
-        if let process = alertProcess, process.isRunning { process.terminate() }
-        alertProcess = nil
     }
 }

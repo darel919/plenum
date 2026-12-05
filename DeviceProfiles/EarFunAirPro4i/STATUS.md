@@ -40,7 +40,7 @@ The IDs below come from the earlier EarFun pass.
 | Item | Blocker |
 | --- | --- |
 | BLE `0x5A70` battery from adverts | The advert layout is unknown. The hex console's Watch Adverts shows raw payloads so the layout can be read off a capture |
-| Fast Pair case indications | The agent scans while disconnected and offers pairing for the observed model ID. Battery indications are anonymous, so the offer for a selected paired device is tentative. If macOS cannot deliver notifications, Plenum shows its own alert |
+| Fast Pair case indications | The agent scans while disconnected and offers pairing through macOS notifications for the observed model ID. Battery indications are anonymous, so the offer for a selected paired device is tentative. Notifications require permission in System Settings |
 | Web Bluetooth GATT, Android and iOS control | No GATT UUIDs are documented for this model. Web Serial is not available on Android or iOS |
 | Forced 16 kHz mSBC, Voice Isolation hookup | No public macOS API forces the codec. Voice Isolation is a system setting |
 | PRD `FF 04` framing on the device | The PRD codec is built and tested in both clients (`PRDFrame`, `prd-frame.ts`), but the device path uses the `EF` frame, because the evidence for this model is `EF`. The PRD codec is unverified against hardware |
