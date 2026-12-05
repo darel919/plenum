@@ -1,0 +1,133 @@
+{
+  "$about": "Canonical control protocol for the EarFun Air Pro 4i (TW230). Read by the macOS client (EarFunCore) and the web console (web/app/core). Codes are hex strings: the first byte is the command group, the second the opcode. Provenance and confidence: docs/protocol.md.",
+  "model": {
+    "name": "EarFun Air Pro 4i",
+    "code": "TW230",
+    "bluetoothName": "EarFun Air Pro 4i",
+    "chip": "Bluetrum BT8932H"
+  },
+  "framing": {
+    "start": "EF",
+    "end": "FE",
+    "commandBytes": 2,
+    "lengthBytes": 1,
+    "maxPayload": 255,
+    "checksum": "(length + sum of payload bytes) & 0xFF",
+    "byteOrder": "big-endian for multi-byte fields"
+  },
+  "transport": {
+    "serviceUuid": "00001101-0000-1000-8000-00805F9B34FB",
+    "readTimeoutMs": 1000,
+    "frameGapMs": 50,
+    "writeVerifyDelayMs": 3000
+  },
+  "neverSend": [
+    { "code": "1000", "payload": "AFA5", "reason": "factory reset" },
+    { "code": "2015", "reason": "rename the earbuds" },
+    { "code": "2150", "reason": "paired device list contains phone names and addresses" },
+    { "code": "2165", "reason": "connect another device" },
+    { "code": "2175", "reason": "disconnect another device" },
+    { "code": "2185", "reason": "pair a new device" }
+  ],
+  "commands": {
+    "firmwareVersion": { "read": "1010", "reply": "text" },
+    "battery": { "read": "1014", "reply": "percent", "perEarbud": true },
+    "caseBattery": { "read": "1018", "reply": "percent" },
+    "audioMode": { "read": "1024", "values": "audioMode" },
+    "powerOff": { "write": "2025", "payload": [1], "confirm": true },
+    "gameMode": { "read": "2030", "write": "2035", "switch": true },
+    "find": { "read": "2050", "write": "2055", "perEarbud": true, "values": { "ringing": 1, "stop": 0 } },
+    "touchOff": { "read": "2060", "write": "2065", "perEarbud": true, "values": { "off": 1, "on": 2 } },
+    "touchGestures": { "read": "2070", "write": "2075", "layout": "touchGestureBytes" },
+    "noiseMode": { "read": "2080", "write": "2085", "values": "noiseMode" },
+    "quality": { "read": "2100", "write": "2105", "bits": { "ldac": 4 } },
+    "voicePromptVolume": { "read": "2120", "write": "2125", "values": "voicePromptVolume" },
+    "autoOff": { "read": "2130", "write": "2135", "values": "autoOff" },
+    "multipoint": { "read": "2140", "write": "2145", "switch": true },
+    "ambientMode": { "read": "2300", "write": "2305", "values": "ambientMode" },
+    "noiseCancelMode": { "read": "2310", "write": "2315", "values": "noiseCancelMode" },
+    "volumeLimit": { "read": "2320", "write": "2325", "values": "volumeLimit" },
+    "equalizerBand": { "write": "2095", "layout": "equalizerBandFrame" }
+  },
+  "switch": { "on": 2, "off": 1 },
+  "values": {
+    "noiseMode": { "off": 1, "ambient": 2, "anc": 3 },
+    "noiseCancelMode": { "default": 1, "balance": 2, "wind": 3, "adaptive": 4 },
+    "ambientMode": { "default": 1, "natural": 2 },
+    "voicePromptVolume": { "0": 1, "25": 2, "50": 3, "75": 4, "100": 5 },
+    "autoOff": { "5": 1, "10": 2, "30": 3, "60": 4, "120": 6, "never": 255 },
+    "volumeLimit": { "off": 0, "90": 1, "80": 2, "70": 3, "60": 4, "50": 5 },
+    "audioMode": { "2": "AAC", "3": "aptX", "4": "aptX HD", "5": "aptX Adaptive", "6": "aptX Lossless", "7": "LDAC", "default": "SBC" }
+  },
+  "equalizer": {
+    "bandsHz": [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000],
+    "q": 0.7,
+    "frequencyScale": 3,
+    "gainScale": 60,
+    "qScale": 4096,
+    "gainPositions": [-6, -5, -4, -3.5, -3, -2.5, -2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6],
+    "masterGainByPeakDb": [-11, -11, -11, -11, -11, -11, -11, -11, -11, -11, -11, -11, -11, -11, -11, -11, -11, -11.5, -12, -13, -14],
+    "masterIndex": "highest slider position + 10, so flat (all 0 dB) reads index 10"
+  },
+  "touch": {
+    "gestures": ["single", "double", "triple", "hold"],
+    "sides": ["left", "right"],
+    "actions": {
+      "none": 0,
+      "play_pause": 1,
+      "volume_up": 2,
+      "volume_down": 3,
+      "previous": 4,
+      "next": 5,
+      "voice_assistant": 6,
+      "game_mode": 7,
+      "noise_control": 8,
+      "anc_off": 9,
+      "power_off": 10,
+      "call_repeat": 11,
+      "spatial_audio": 12,
+      "ambient_off": 14,
+      "anc_ambient": 15
+    },
+    "offered": {
+      "single": ["volume_up", "volume_down", "previous", "next", "play_pause", "voice_assistant", "none"],
+      "double": ["volume_up", "volume_down", "previous", "next", "play_pause", "voice_assistant", "none"],
+      "triple": ["volume_up", "volume_down", "previous", "next", "play_pause", "voice_assistant", "game_mode", "anc_off", "spatial_audio", "call_repeat", "none"],
+      "hold": ["volume_up", "volume_down", "previous", "next", "play_pause", "voice_assistant", "game_mode", "anc_off", "spatial_audio", "call_repeat", "none"]
+    },
+    "guard": "at least one play_pause binding must remain on either earbud"
+  },
+  "capabilities": {
+    "noiseControl": true,
+    "gameMode": true,
+    "multipoint": true,
+    "ldac": true,
+    "touchGestures": true,
+    "touchOff": true,
+    "find": true,
+    "voicePromptVolume": true,
+    "volumeLimit": true,
+    "autoOff": true,
+    "equalizer": true,
+    "powerOff": true,
+    "firmwareVersion": true,
+    "codecInUse": true,
+    "mic": false,
+    "spatialAudio": false,
+    "voiceLanguage": false,
+    "caseCharge": false,
+    "restartAfterChange": false
+  },
+  "conflicts": [
+    {
+      "when": { "quality.ldac": true },
+      "requiresOff": ["multipoint", "gameMode"],
+      "reason": "LDAC cannot run with two devices connected or with game mode"
+    }
+  ],
+  "sources": {
+    "framing": "external protocol reference docs/earfun/PROTOCOL.md section 3 and android/protocol .../EarfunFrame.kt (GPL-3.0; facts only)",
+    "commands": "external protocol reference data/earfun/commands.json (earfun section) and devices.json (TW230 entry)",
+    "inferredFields": ["find payload values", "touchOff on value", "reply command matches request command"]
+  }
+}

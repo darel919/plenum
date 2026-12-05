@@ -1,0 +1,10 @@
+# Dependencies and build output
+node_modules/
+web/.nuxt/
+web/.output/
+web/dist/
+macos/.build/
+macos/build/
+.DS_Store
+*.app
+docs/agents/
