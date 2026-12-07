@@ -5,8 +5,8 @@ Read this before changing code. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup,
 
 ## What this repo is
 
-Plenum controls supported devices from two clients: a macOS app (a background agent and a window) and a static web console. Both read the
-same device data from `DeviceProfiles/`.
+Plenum controls supported devices from two clients: a macOS app (a background agent, a window and a menu bar popover)
+and a static web console. Both read the same device data from `DeviceProfiles/`.
 
 ## Layout
 
@@ -14,9 +14,18 @@ same device data from `DeviceProfiles/`.
 DeviceProfiles/<Device>/          Shared device data and docs: manifest.json, optional spec.json and test-vectors.json,
                                   protocol notes, STATUS.md
 apps/macos/
-  Sources/PlenumCore/             Device-independent code. It must not name a device
-  DeviceProfiles/<Device>/        Swift code for one device
-  App/                            Window app with a Dock icon, plus App/Agent: the headless earbud agent (`Plenum --agent`)
+  Sources/PlenumCore/             Device-independent logic. It must not name a device
+  Sources/PlenumPlatform/         The plug-in contract (`DeviceModule`, `DevicePresentation`) and system services any
+                                  device can use: CoreAudio helpers, `ConnectionState`, shared SwiftUI rows
+  DeviceProfiles/<Device>/        One SwiftPM target per device: its protocol code and, under `App/`, its controllers,
+                                  agent code, services, observable models and SwiftUI views. `App/Interface/` holds
+                                  the `DeviceModule` and `DevicePresentation` conformances
+  App/                            The `Plenum` executable. One binary runs as the window app, the menu bar process
+                                  (`--menu-bar`) or the headless agent (`--agent`). It names no device apart from
+                                  `DeviceCatalog`
+    App/                          Entry point, app delegate, app menu, login item, and `DeviceCatalog`
+    Interface/                    Device-independent SwiftUI: window, sidebar, popover, and `DeviceDirectory`
+    Update/                       The update check and installer
   Tests/                          One test target per module. TestSupport loads the repo-root JSON
   Support/Info.plist              Bundle metadata, including the update repository
 apps/web/app/                     Nuxt 4 pages, components, composables and stores; core/ holds the protocol and device code
@@ -33,8 +42,40 @@ VERSION                           The app version. Release tags use it
   code. Where Swift or TypeScript needs a constant, read the JSON, or add a drift test against it.
 - Swift and TypeScript cannot share code, so only data is shared.
 - Device-specific behaviour goes in `apps/macos/DeviceProfiles/<Device>/`, never in `Sources/PlenumCore`.
-- Group code under `App/` by feature. Keep transport, domain decisions, and side effects in separate files.
+- The window, sidebar and popover under `App/Interface/` know devices only through `DeviceModule` and
+  `DevicePresentation` from `PlenumPlatform`. `App/App/DeviceCatalog.swift` is the only app file that imports a device
+  target and the one list of devices.
+- Put new device code, including its views, models, controllers, agent code and services, in
+  `apps/macos/DeviceProfiles/<Device>/`. Make `public` only what the app needs: the module and its `init`. Do not add a
+  device name, a device type or a `switch` over devices to `App/`. If the interface needs something new from a device,
+  add it to the protocol in `PlenumPlatform` and implement it in every module.
+- A device target imports `PlenumCore` and `PlenumPlatform`, never another device. Code that two devices need goes in
+  `PlenumPlatform`. Code that no device needs goes in `PlenumCore`.
+- Group code inside a target by feature. Keep transport, domain decisions, and side effects in separate files.
 - Do not create a second copy of device data, and do not reintroduce a `protocol/` folder.
+
+## macOS app conventions
+
+- Three processes share one binary. The agent holds the earbud link and anything that must work with the window
+  closed. The window and the menu bar process are clients: they send `AgentRequest` lines over the agent socket and
+  render each `AgentUpdate` that comes back. Put a feature in the agent when it has to run with no window open.
+- A `DeviceModule` lives as long as the process and owns the device's controller and services. It makes a fresh
+  `DevicePresentation` each time a window or popover opens. `bind()` starts observing and `unbind()` releases, so a
+  closed window holds no callbacks. Work that must run only while the window is open (speaker discovery) goes in
+  `windowDidOpen` and `windowDidClose`.
+- Controllers are not observable. A presentation is an `@Observable` class that bumps a private `revision` from the
+  controller's observer, and every computed property reads `revision` so SwiftUI tracks it. Views take the
+  presentation and read from it. They do not hold device logic.
+- Build each `Binding` at the call site with `Binding(get:set:)`. Do not pass an `@MainActor @Sendable` closure through
+  a function parameter into a `Binding`. That crashed the Swift compiler on CI (Xcode 26.6, Swift 6.3), although the
+  newer local toolchain accepted it. CI is the older compiler, so keep generic and closure code plain.
+- Read system state from the system. A CoreAudio aggregate device outlives the process that made it, so a flag in
+  memory goes stale and the device is orphaned. Query by UID and remove it when its reason ends.
+- Use system controls first: `Form` with `.formStyle(.grouped)`, `Picker`, `Toggle`, `LabeledContent`, SF Symbols,
+  system colors and fonts. Draw custom controls only where no system one exists, as with the equalizer band sliders.
+- A blocked action or an error opens an `.alert`. A destructive action asks with `.confirmationDialog`. Do not append
+  a message below a form. A status that belongs to its context, such as the connection line in the hero, stays visible
+  there.
 
 ## Documentation
 
@@ -102,3 +143,18 @@ pass.
 ## Verification
 
 Run the checks listed in [CONTRIBUTING.md](CONTRIBUTING.md). Lint with `--strict` must exit 0 before you hand work back.
+Run `xcrun swift-format format -i` on the files you changed first. The lint rejects `.forEach` (use a `for` loop) and
+lines over 120 columns.
+
+### Checking the macOS UI without the earbuds
+
+- The window needs an agent on its socket. Run a stand-in that listens on `agent.sock` and sends newline-delimited
+  `AgentUpdate` JSON, then launch the built binary against it. Swift enums encode as `{"connected":{"name":"..."}}`
+  and raw-value enums as their number.
+- Point the app at a scratch home with `CFFIXED_USER_HOME=<short path>`. This keeps it off the real
+  `~/Library/Application Support/Plenum/agent.sock` and off the real agent. Unix socket paths hold 104 bytes, so use a
+  short directory such as `/tmp/plh`. Launch arguments like `-chosenEarbudAddress <address>` set defaults for that run.
+- Capture one window with `screencapture -x -o -l <windowID>`, listing windows with `CGWindowListCopyWindowInfo` and
+  `.optionAll` so a window on another Space still shows. Never capture the full screen: it can include the user's
+  private content.
+- This proves layout and rendering. It does not prove behaviour on real hardware. Say so.

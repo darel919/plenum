@@ -2,19 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import AppKit
+import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private static let showWindowNotification = Notification.Name("com.plenum.show-window")
     private static let windowProcessKey = "windowProcessID"
     private let menuBarOnly: Bool
-    private let controller = EarbudController()
-    private let nest = NestController()
-    private lazy var host = HostFeatures(controller: controller)
-    private lazy var console = HexConsoleWindowController(controller: controller)
+    private let catalog = DeviceCatalog()
     private var mainWindow: MainWindowController?
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
+    private var popoverDirectory: DeviceDirectory?
     let updates = UpdateController()
 
     init(menuBarOnly: Bool = false) {
@@ -31,25 +30,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             self, selector: #selector(showWindow), name: Self.showWindowNotification, object: nil)
         UserDefaults.standard.set(ProcessInfo.processInfo.processIdentifier, forKey: Self.windowProcessKey)
         enableLoginAgentOnFirstLaunch()
-        NSApp.mainMenu = MainMenuBuilder.make(target: self)
+        NSApp.mainMenu = MainMenuBuilder.make(target: self, deviceActions: catalog.menuActions)
 
-        let window = MainWindowController(makeHUD: { [weak self] in
-            HUDViewController(surfaces: self?.makeSurfaces() ?? [], style: .window)
-        })
+        let window = MainWindowController(makeDirectory: { [unowned self] in catalog.makeDirectory() })
         window.onWillShow = { [weak self] in
             NSApp.setActivationPolicy(.regular)
-            self?.nest.startDiscovery()
+            self?.catalog.windowDidOpen()
         }
         window.onDidClose = { [weak self] in
-            self?.nest.stopDiscovery()
+            self?.catalog.windowDidClose()
             NSApp.setActivationPolicy(.accessory)
         }
         mainWindow = window
 
-        host.automation.startIfEnabled()
-
-        controller.start()
-        controller.setMenuBarVisible(true)
+        catalog.appDidLaunch(role: .window)
         updates.checkAtLaunch()
         window.show()
     }
@@ -60,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
         statusItem = item
-        controller.start()
+        catalog.appDidLaunch(role: .menuBar)
     }
 
     @objc private func togglePopover() {
@@ -69,21 +63,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             return
         }
         guard let button = statusItem?.button else { return }
-        let hud = HUDViewController(
-            surfaces: makeSurfaces(),
-            style: .popover(openWindow: { [weak self] in
-                self?.openWindowFromMenuBar()
-            }))
+        let directory = catalog.makeDirectory()
+        directory.bind()
+        let content = NSHostingController(
+            rootView: QuickControlsView(
+                directory: directory, openWindow: { [weak self] in self?.openWindowFromMenuBar() }))
+        content.sizingOptions = .preferredContentSize
         let popover = NSPopover()
         popover.behavior = .transient
         popover.delegate = self
-        popover.contentViewController = hud
+        popover.contentViewController = content
+        popoverDirectory = directory
         self.popover = popover
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
     func popoverDidClose(_ notification: Notification) {
-        (popover?.contentViewController as? HUDViewController)?.unbind()
+        popoverDirectory?.unbind()
+        popoverDirectory = nil
+        popover?.contentViewController = nil
         popover = nil
     }
 
@@ -125,17 +123,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         if !menuBarOnly {
             UserDefaults.standard.removeObject(forKey: Self.windowProcessKey)
-            controller.setMenuBarVisible(false)
+            catalog.appWillTerminate()
         }
-    }
-
-    private func makeSurfaces() -> [any DevicePopoverSurface] {
-        [
-            EarbudPopoverSurface(
-                controller: controller, host: host, openConsole: { [weak self] in self?.console.show() }
-            ),
-            NestPopoverSurface(nest: nest),
-        ]
     }
 
     private static let loginAgentPreparedKey = "loginAgentPrepared"
@@ -159,14 +148,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     @objc func toggleLoginAgent(_ sender: NSMenuItem) {
         setLoginAgent(!LoginAgentItem.isEnabled)
         sender.state = LoginAgentItem.isEnabled ? .on : .off
-    }
-
-    @objc func reconnectEarbuds() {
-        Task { await controller.connect() }
-    }
-
-    @objc func openConsole() {
-        console.show()
     }
 
     @objc func showAbout() {

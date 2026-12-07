@@ -4,7 +4,7 @@
 import AppKit
 
 if CommandLine.arguments.contains("--agent") {
-    AgentMain.run()
+    DeviceCatalog.runAgent()
 }
 
 let application = NSApplication.shared

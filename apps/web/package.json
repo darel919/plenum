@@ -9,7 +9,8 @@
     "build": "nuxt build",
     "generate": "nuxt generate",
     "test": "vitest run",
-    "typecheck": "nuxt typecheck"
+    "typecheck": "nuxt typecheck",
+    "postinstall": "nuxt prepare"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
