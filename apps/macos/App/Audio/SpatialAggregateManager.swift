@@ -10,7 +10,10 @@ import EarFunAirPro4i
 @MainActor
 final class SpatialAggregateManager {
     static let uid = "com.plenum.spatial"
-    private(set) var aggregate: AudioObjectID?
+    /// CoreAudio keeps the aggregate after the process that made it exits, so the system is the source of truth.
+    var aggregate: AudioObjectID? {
+        AudioDevices.all().first { AudioDevices.uid($0) == Self.uid }
+    }
 
     var isActive: Bool { aggregate != nil }
 
@@ -22,7 +25,6 @@ final class SpatialAggregateManager {
         if !active, let aggregate {
             let status = AudioHardwareDestroyAggregateDevice(aggregate)
             guard status == noErr else { return "Could not remove the aggregate device (\(status))." }
-            self.aggregate = nil
         }
         return nil
     }
@@ -49,7 +51,6 @@ final class SpatialAggregateManager {
         var created = AudioObjectID(kAudioObjectUnknown)
         let status = AudioHardwareCreateAggregateDevice(description as CFDictionary, &created)
         guard status == noErr else { return "Could not create the aggregate device (\(status))." }
-        aggregate = created
         return nil
     }
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import AppKit
+import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
@@ -15,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var mainWindow: MainWindowController?
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
+    private var popoverDirectory: DeviceDirectory?
     let updates = UpdateController()
 
     init(menuBarOnly: Bool = false) {
@@ -33,9 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         enableLoginAgentOnFirstLaunch()
         NSApp.mainMenu = MainMenuBuilder.make(target: self)
 
-        let window = MainWindowController(makeHUD: { [weak self] in
-            HUDViewController(surfaces: self?.makeSurfaces() ?? [], style: .window)
-        })
+        let window = MainWindowController(makeDirectory: { [unowned self] in makeDirectory() })
         window.onWillShow = { [weak self] in
             NSApp.setActivationPolicy(.regular)
             self?.nest.startDiscovery()
@@ -69,21 +69,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             return
         }
         guard let button = statusItem?.button else { return }
-        let hud = HUDViewController(
-            surfaces: makeSurfaces(),
-            style: .popover(openWindow: { [weak self] in
-                self?.openWindowFromMenuBar()
-            }))
+        let directory = makeDirectory()
+        directory.bind()
+        let content = NSHostingController(
+            rootView: QuickControlsView(
+                directory: directory, openWindow: { [weak self] in self?.openWindowFromMenuBar() }))
+        content.sizingOptions = .preferredContentSize
         let popover = NSPopover()
         popover.behavior = .transient
         popover.delegate = self
-        popover.contentViewController = hud
+        popover.contentViewController = content
+        popoverDirectory = directory
         self.popover = popover
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
     func popoverDidClose(_ notification: Notification) {
-        (popover?.contentViewController as? HUDViewController)?.unbind()
+        popoverDirectory?.unbind()
+        popoverDirectory = nil
+        popover?.contentViewController = nil
         popover = nil
     }
 
@@ -129,13 +133,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
     }
 
-    private func makeSurfaces() -> [any DevicePopoverSurface] {
-        [
-            EarbudPopoverSurface(
-                controller: controller, host: host, openConsole: { [weak self] in self?.console.show() }
-            ),
-            NestPopoverSurface(nest: nest),
-        ]
+    private func makeDirectory() -> DeviceDirectory {
+        DeviceDirectory(
+            earbuds: EarbudModel(
+                controller: controller, host: host, openConsole: { [weak self] in self?.console.show() }),
+            speaker: SpeakerModel(nest: nest))
     }
 
     private static let loginAgentPreparedKey = "loginAgentPrepared"

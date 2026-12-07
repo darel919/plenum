@@ -8,7 +8,9 @@ final class AgentAudio {
     private let voice = VoiceInputManager()
     private let smartMic: SmartMicRouter
     private let ldacDongle = LDACDongleWatcher()
+    private let spatial = SpatialAggregateManager()
     private let controller: EarbudDeviceController
+    private var wasConnected = false
     /// Why the last hybrid desk mic change failed. Cleared by the next change that works.
     private(set) var micNotice: String?
 
@@ -16,7 +18,8 @@ final class AgentAudio {
         self.controller = controller
         smartMic = SmartMicRouter(voice: voice, controller: controller)
         ldacDongle.onHighRateDongle = { [weak self] in self?.enableLDAC() }
-        controller.addObserver { [weak self] in self?.syncLDACWatch() }
+        controller.addObserver { [weak self] in self?.connectionChanged() }
+        removeStaleSpatialDevice()
     }
 
     var smartMicEnabled: Bool { smartMic.isEnabled }
@@ -39,6 +42,20 @@ final class AgentAudio {
     /// Plenum's own mic check captures the microphone, which would look like a call. Routing pauses while it runs.
     func setRoutingSuspended(_ suspended: Bool) {
         smartMic.setSuspended(suspended)
+    }
+
+    /// The aggregate has no use without the earbuds, and CoreAudio keeps it until someone removes it, so it would
+    /// sit in the Sound menu forever. The agent is the one process that sees every disconnect.
+    private func connectionChanged() {
+        let connected = controller.isConnected
+        if wasConnected && !connected { _ = spatial.setActive(false) }
+        wasConnected = connected
+        syncLDACWatch()
+    }
+
+    /// A device left over from a crash or an older build has no earbuds behind it at agent start.
+    private func removeStaleSpatialDevice() {
+        if !controller.isConnected { _ = spatial.setActive(false) }
     }
 
     /// The USB-C watch runs only while the earbuds are connected, so an idle agent holds no CoreAudio listener.
