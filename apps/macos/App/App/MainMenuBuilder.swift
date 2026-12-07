@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import AppKit
+import PlenumPlatform
 
 /// The main menu. A regular app needs one, otherwise ⌘Q has no item to run. Its actions live on the app delegate,
 /// so the menu and the window share one set of actions.

@@ -4,6 +4,7 @@
 import Foundation
 import Observation
 import PlenumCore
+import PlenumPlatform
 
 /// The devices the interface can show and which one is selected. A device that has a live session or is the Mac's
 /// audio output wins until the user picks one, then the choice sticks across launches.

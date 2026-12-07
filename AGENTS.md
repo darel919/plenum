@@ -14,17 +14,18 @@ and a static web console. Both read the same device data from `DeviceProfiles/`.
 DeviceProfiles/<Device>/          Shared device data and docs: manifest.json, optional spec.json and test-vectors.json,
                                   protocol notes, STATUS.md
 apps/macos/
-  Sources/PlenumCore/             Device-independent code. It must not name a device
-  DeviceProfiles/<Device>/        Swift code for one device
+  Sources/PlenumCore/             Device-independent logic. It must not name a device
+  Sources/PlenumPlatform/         The plug-in contract (`DeviceModule`, `DevicePresentation`) and system services any
+                                  device can use: CoreAudio helpers, `ConnectionState`, shared SwiftUI rows
+  DeviceProfiles/<Device>/        One SwiftPM target per device: its protocol code and, under `App/`, its controllers,
+                                  agent code, services, observable models and SwiftUI views. `App/Interface/` holds
+                                  the `DeviceModule` and `DevicePresentation` conformances
   App/                            The `Plenum` executable. One binary runs as the window app, the menu bar process
-                                  (`--menu-bar`) or the headless agent (`--agent`)
-    App/                          Entry point, app delegate, app menu, and `DeviceCatalog`, the one list of devices
-    Interface/                    Device-independent SwiftUI: window, sidebar, popover, shared views, and the
-                                  `DeviceModule` and `DevicePresentation` protocols in `Plugin/`
-    Devices/<Device>/             One folder per device: its module, its observable models, and its SwiftUI views
-    Agent/                        The headless agent and the socket protocol the window and popover use
-    Audio/, Automation/, Bluetooth/, Cast/, Device/, Diagnostics/, Stream/, Update/
-                                  Controllers, transports and services. Device controllers still sit here
+                                  (`--menu-bar`) or the headless agent (`--agent`). It names no device apart from
+                                  `DeviceCatalog`
+    App/                          Entry point, app delegate, app menu, login item, and `DeviceCatalog`
+    Interface/                    Device-independent SwiftUI: window, sidebar, popover, and `DeviceDirectory`
+    Update/                       The update check and installer
   Tests/                          One test target per module. TestSupport loads the repo-root JSON
   Support/Info.plist              Bundle metadata, including the update repository
 apps/web/app/                     Nuxt 4 pages, components, composables and stores; core/ holds the protocol and device code
@@ -42,12 +43,15 @@ VERSION                           The app version. Release tags use it
 - Swift and TypeScript cannot share code, so only data is shared.
 - Device-specific behaviour goes in `apps/macos/DeviceProfiles/<Device>/`, never in `Sources/PlenumCore`.
 - The window, sidebar and popover under `App/Interface/` know devices only through `DeviceModule` and
-  `DevicePresentation`. They never import a device module. Each device's views and models live in
-  `App/Devices/<Device>/` and import only that device. `App/App/DeviceCatalog.swift` is the one list of devices.
-- Put new device code in `App/Devices/<Device>/`. Do not add a device name, a device type or a `switch` over devices to
-  `App/Interface/` or `App/App/` (apart from `DeviceCatalog`). If the interface needs something new from a device,
-  add it to the protocol and implement it in every module.
-- Group code under `App/` by feature. Keep transport, domain decisions, and side effects in separate files.
+  `DevicePresentation` from `PlenumPlatform`. `App/App/DeviceCatalog.swift` is the only app file that imports a device
+  target and the one list of devices.
+- Put new device code, including its views, models, controllers, agent code and services, in
+  `apps/macos/DeviceProfiles/<Device>/`. Make `public` only what the app needs: the module and its `init`. Do not add a
+  device name, a device type or a `switch` over devices to `App/`. If the interface needs something new from a device,
+  add it to the protocol in `PlenumPlatform` and implement it in every module.
+- A device target imports `PlenumCore` and `PlenumPlatform`, never another device. Code that two devices need goes in
+  `PlenumPlatform`. Code that no device needs goes in `PlenumCore`.
+- Group code inside a target by feature. Keep transport, domain decisions, and side effects in separate files.
 - Do not create a second copy of device data, and do not reintroduce a `protocol/` folder.
 
 ## macOS app conventions

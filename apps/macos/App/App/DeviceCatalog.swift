@@ -1,6 +1,10 @@
 // Copyright (C) 2026 darel919. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import EarFunAirPro4i
+import GoogleNestMini2
+import PlenumPlatform
+
 /// The one place that names the supported devices. Everything else reaches a device through `DeviceModule`, so
 /// adding a device means writing its module and adding it to this list.
 @MainActor
@@ -9,6 +13,10 @@ final class DeviceCatalog {
         EarbudModule(),
         SpeakerModule(),
     ]
+
+    static func runAgent() -> Never {
+        AgentMain.run()
+    }
 
     var menuActions: [DeviceMenuAction] { modules.flatMap(\.menuActions) }
 
