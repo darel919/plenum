@@ -43,8 +43,10 @@ Then:
    vectors with an independent encoder, not with the Swift or TypeScript code under test.
 4. Swift: add `apps/macos/DeviceProfiles/<Device>/` with the profile and protocol code. Add a target and a test target
    in `apps/macos/Package.swift`, then add the manifest decode test that the existing device tests use.
-5. App: implement `DeviceDriver` (in `apps/macos/Sources/PlenumCore/Device/DeviceDriver.swift`) and a
-   `DevicePopoverSurface` under `apps/macos/App/`.
+5. App: add `apps/macos/App/Devices/<Device>/` with a `DeviceModule` (the device's link and services, long-lived) and a
+   `DevicePresentation` (what the window and popover read while they are open, plus its detail and quick-controls
+   views). Add the module to the list in `apps/macos/App/App/DeviceCatalog.swift`. That list is the only place the
+   app names a device.
 6. Web, when the web client talks to the device: add code under `apps/web/app/core/<device>/` and import the manifest in
    `apps/web/app/core/device/manifest.ts`.
 7. Run the checks in [CONTRIBUTING.md](../CONTRIBUTING.md).

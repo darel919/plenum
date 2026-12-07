@@ -4,12 +4,13 @@
 import EarFunAirPro4i
 import Observation
 import PlenumCore
+import SwiftUI
 
 /// What the SwiftUI views read from the earbud link. `EarbudController` is not observable, so each change it
 /// announces bumps `revision`, and every computed property reads it to register a dependency with SwiftUI.
 @MainActor
 @Observable
-final class EarbudModel {
+final class EarbudModel: DevicePresentation {
     @ObservationIgnored let controller: EarbudController
     @ObservationIgnored let host: HostFeatures
     @ObservationIgnored let openConsole: () -> Void
@@ -37,6 +38,22 @@ final class EarbudModel {
         controller.removeObserver(token)
         self.token = nil
     }
+
+    let deviceID = EarFunProfile.manifest.identity.deviceID
+    let displayName = TW230Model.displayName
+    let shortName = "Earbuds"
+    let symbol = "earbuds"
+    let isAvailable = true
+
+    var subtitle: String {
+        guard isConnected else { return isConnecting ? "Connecting…" : "Not Connected" }
+        let levels = [state.batteryLeft, state.batteryRight].compactMap { $0 }
+        return levels.min().map { "Battery \($0)%" } ?? "Connected"
+    }
+
+    func makeDetailView() -> AnyView { AnyView(EarbudDetailView(model: self)) }
+
+    func makeQuickControlsView() -> AnyView { AnyView(EarbudQuickControls(model: self)) }
 
     var connection: ConnectionState { track(controller.connection) }
     var state: EarbudState { track(controller.state) }

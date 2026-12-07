@@ -11,12 +11,9 @@ struct PlenumWindowView: View {
         NavigationSplitView {
             DeviceSidebar(directory: directory)
         } detail: {
-            switch directory.selected {
-            case .earbuds?:
-                EarbudDetailView(model: directory.earbuds)
-            case .speaker?:
-                SpeakerDetailView(model: directory.speaker)
-            case nil:
+            if let device = directory.selected {
+                device.makeDetailView().id(device.deviceID)
+            } else {
                 ContentUnavailableView("No Devices", systemImage: "earbuds")
             }
         }

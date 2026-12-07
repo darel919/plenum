@@ -4,11 +4,12 @@
 import GoogleNestMini2
 import Observation
 import PlenumCore
+import SwiftUI
 
 /// What the speaker views read from `NestController`. It bumps `revision` on each change, like `EarbudModel`.
 @MainActor
 @Observable
-final class SpeakerModel {
+final class SpeakerModel: DevicePresentation {
     @ObservationIgnored let nest: NestController
     @ObservationIgnored private var token: ChangeObservers.Token?
     private var revision = 0
@@ -16,6 +17,19 @@ final class SpeakerModel {
     init(nest: NestController) {
         self.nest = nest
     }
+
+    let deviceID = NestProfile.manifest.identity.deviceID
+    let displayName = NestProfile.manifest.identity.displayName
+    let shortName = "Speaker"
+    let symbol = "homepodmini"
+
+    var subtitle: String { connectedReceiverName ?? "Not Connected" }
+    var isCurrentAudioOutput: Bool { isBluetoothOutput }
+    var hasActiveSession: Bool { isConnected }
+
+    func makeDetailView() -> AnyView { AnyView(SpeakerDetailView(model: self)) }
+
+    func makeQuickControlsView() -> AnyView { AnyView(SpeakerQuickControls(model: self)) }
 
     func bind() {
         guard token == nil else { return }
